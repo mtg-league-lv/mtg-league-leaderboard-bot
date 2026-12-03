@@ -58,7 +58,7 @@ function seasonPicker(seasons = [], selected = 'all') {
 }
 
 export function renderProfile(name, profile, seasons = [], selectedSeason = 'all', options = {}) {
-  const { showBack = true, achievements = [], rating = null, ratingHistory = [] } = options;
+  const { showBack = true, achievements = [], rating = null, ratingHistory = [], boostersHtml = '' } = options;
   const back = showBack ? '<a class="back-link" href="#">← Back</a>' : '';
   const header =
     `<div class="profile-header"><h1 class="profile-name">${name}</h1>` +
@@ -120,5 +120,5 @@ export function renderProfile(name, profile, seasons = [], selectedSeason = 'all
       'No head-to-head data yet.',
     );
 
-  return back + header + ratingHtml + summary + achievementsSection + placements + decks + rivals + friends;
+  return back + header + ratingHtml + summary + boostersHtml + achievementsSection + placements + decks + rivals + friends;
 }
