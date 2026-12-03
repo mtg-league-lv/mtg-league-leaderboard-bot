@@ -156,5 +156,5 @@ drop policy if exists "own boosters read"  on booster_transactions;
 create policy "own boosters read" on booster_transactions for select to authenticated
   using (player_key = (select player_key from profiles where id = auth.uid()));
 drop policy if exists "own boosters insert" on booster_transactions;
-create policy "own boosters insert"on booster_transactions for insert to authenticated
+create policy "own boosters insert" on booster_transactions for insert to authenticated
   with check (player_key = (select player_key from profiles where id = auth.uid()));
