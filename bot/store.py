@@ -97,7 +97,9 @@ class Store:
         ]
         if not rows:
             return
-        self._db.table("booster_transactions").insert(rows).execute()
+        self._db.table("booster_transactions").upsert(
+            rows, on_conflict="player_key,tournament_id", ignore_duplicates=True
+        ).execute()
 
     def fetch_tournament_stats(self, start: date, end: date) -> list[dict]:
         resp = (

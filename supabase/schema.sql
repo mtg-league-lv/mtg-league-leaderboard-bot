@@ -152,7 +152,9 @@ create unique index if not exists booster_tx_attendance_unique
   on booster_transactions (player_key, tournament_id) where kind = 'attendance';
 
 alter table booster_transactions enable row level security;
-create policy "own boosters read"  on booster_transactions for select to authenticated
+drop policy if exists "own boosters read"  on booster_transactions;
+create policy "own boosters read" on booster_transactions for select to authenticated
   using (player_key = (select player_key from profiles where id = auth.uid()));
-create policy "own boosters insert" on booster_transactions for insert to authenticated
+drop policy if exists "own boosters insert" on booster_transactions;
+create policy "own boosters insert"on booster_transactions for insert to authenticated
   with check (player_key = (select player_key from profiles where id = auth.uid()));
