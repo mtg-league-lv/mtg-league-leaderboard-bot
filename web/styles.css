@@ -30,6 +30,12 @@ body {
   background: var(--bg);
   line-height: 1.5;
 }
+.hero-strip {
+  height: 90px;
+  background: url("banner.webp") no-repeat center center;
+  background-size: cover;
+  border-bottom: 1px solid var(--border);
+}
 .topbar {
   display: flex;
   align-items: center;
