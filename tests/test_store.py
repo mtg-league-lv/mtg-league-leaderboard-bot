@@ -108,7 +108,11 @@ def test_existing_message_ids_filters():
 def test_insert_tournament_writes_tournament_then_round_results():
     tournaments = FakeTable(insert_returns=[{"id": 42}])
     round_results = FakeTable()
-    store = Store(FakeSupabase({"tournaments": tournaments, "round_results": round_results}))
+    boosters = FakeTable()
+    store = Store(FakeSupabase({
+        "tournaments": tournaments, "round_results": round_results,
+        "booster_transactions": boosters,
+    }))
     rounds = [
         _pr(1, "James Doe", "james doe", 1, 0, 0, "Alexey Doe", "alexey doe"),
         _pr(1, "Alexey Doe", "alexey doe", 0, 1, 0, "James Doe", "james doe"),
@@ -243,3 +247,38 @@ def test_save_ratings_upserts_scores_and_rewrites_history():
     assert changes.deleted == 1
     assert changes.inserted[0][0]["multiplier"] == 1.42
     assert changes.inserted[0][0]["rating_after"] == 596
+
+
+def test_award_attendance_inserts_one_row_per_player_after_cutoff():
+    boosters = FakeTable()
+    store = Store(FakeSupabase({"booster_transactions": boosters}))
+    store.award_attendance(7, date(2026, 1, 5), ["a", "b"])
+    assert boosters.inserted == [[
+        {"player_key": "a", "delta": 1, "kind": "attendance", "tournament_id": 7},
+        {"player_key": "b", "delta": 1, "kind": "attendance", "tournament_id": 7},
+    ]]
+
+
+def test_award_attendance_skips_events_before_cutoff():
+    boosters = FakeTable()
+    store = Store(FakeSupabase({"booster_transactions": boosters}))
+    store.award_attendance(7, date(2025, 11, 30), ["a", "b"])
+    assert boosters.inserted == []
+
+
+def test_insert_tournament_awards_attendance_per_distinct_player():
+    tournaments = FakeTable(insert_returns=[{"id": 42}])
+    boosters = FakeTable()
+    store = Store(FakeSupabase({
+        "tournaments": tournaments, "round_results": FakeTable(),
+        "booster_transactions": boosters,
+    }))
+    rounds = [
+        _pr(1, "James Doe", "james doe", 1, 0, 0, "Alexey Doe", "alexey doe"),
+        _pr(1, "Alexey Doe", "alexey doe", 0, 1, 0, "James Doe", "james doe"),
+        _pr(2, "James Doe", "james doe", 2, 0, 0, "Alexey Doe", "alexey doe"),
+    ]
+    store.insert_tournament("msg1", "chan1", "2026-07-31", date(2026, 7, 31), rounds)
+    assert len(boosters.inserted) == 1
+    assert [r["player_key"] for r in boosters.inserted[0]] == ["alexey doe", "james doe"]
+    assert all(r["tournament_id"] == 42 and r["kind"] == "attendance" for r in boosters.inserted[0])
