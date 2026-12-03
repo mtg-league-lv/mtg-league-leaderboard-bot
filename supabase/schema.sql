@@ -133,3 +133,26 @@ alter table rating_changes enable row level security;
 drop policy if exists "public read rating_changes" on rating_changes;
 create policy "public read rating_changes" on rating_changes
   for select to anon, authenticated using (true);
+
+-- Per-player virtual-booster ledger (append-only). Balance = sum(delta).
+create table if not exists booster_transactions (
+  id            bigint generated always as identity primary key,
+  player_key    text not null,
+  delta         int  not null,          -- +credit / -spend
+  kind          text not null,          -- 'attendance' | 'topup' | 'purchase'
+  reason        text,                   -- topup note
+  product       text,                   -- purchase product id
+  tournament_id bigint references tournaments(id) on delete cascade,
+  created_at    timestamptz not null default now()
+);
+create index if not exists booster_tx_player_idx
+  on booster_transactions (player_key, created_at);
+-- at most one attendance credit per player per tournament (idempotent re-ingest)
+create unique index if not exists booster_tx_attendance_unique
+  on booster_transactions (player_key, tournament_id) where kind = 'attendance';
+
+alter table booster_transactions enable row level security;
+create policy "own boosters read"  on booster_transactions for select to authenticated
+  using (player_key = (select player_key from profiles where id = auth.uid()));
+create policy "own boosters insert" on booster_transactions for insert to authenticated
+  with check (player_key = (select player_key from profiles where id = auth.uid()));
