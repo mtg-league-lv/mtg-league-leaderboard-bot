@@ -30,11 +30,71 @@ body {
   background: var(--bg);
   line-height: 1.5;
 }
-.hero-strip {
-  height: 90px;
+/* Hero topbar: the banner is the header; brand + controls overlay it. */
+.topbar.hero {
+  display: block;
+  position: relative;
+  padding: 0;
+  overflow: hidden;
   background: url("banner.webp") no-repeat center center;
   background-size: cover;
   border-bottom: 1px solid var(--border);
+}
+/* bottom-up dark scrim keeps white controls legible over bright art */
+.topbar.hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    0deg,
+    rgba(4, 20, 30, 0.8) 0%,
+    rgba(4, 20, 30, 0.42) 45%,
+    rgba(4, 20, 30, 0.18) 100%
+  );
+}
+.topbar.hero .bar-inner {
+  position: relative;
+  z-index: 1;
+  min-height: 150px;
+  padding: 16px 20px 14px;
+}
+.topbar.hero .brand {
+  position: absolute;
+  left: 20px;
+  bottom: 14px;
+  color: #fff;
+  font-size: 20px;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+.topbar.hero .topbar-right {
+  position: absolute;
+  top: 14px;
+  right: 20px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+/* glassy controls that read on the image */
+.topbar.hero .tab,
+.topbar.hero .auth-signin {
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+.topbar.hero .tab:hover,
+.topbar.hero .auth-signin:hover {
+  border-color: rgba(255, 255, 255, 0.85);
+}
+.topbar.hero .tab[aria-selected="true"] {
+  background: #fff;
+  color: #0c447c;
+  border-color: #fff;
+  font-weight: 600;
+}
+.topbar.hero .auth-avatar-img {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7);
 }
 .topbar {
   display: flex;
