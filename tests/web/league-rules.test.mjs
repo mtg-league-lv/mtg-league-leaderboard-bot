@@ -41,3 +41,14 @@ test('explains the eloScore rating system with its formula and examples', () => 
     assert.ok(html.includes(text), `missing: ${text}`);
   }
 });
+
+test('covers the reset exception, BO3 outcomes and unrated standings-only events', () => {
+  const html = renderLeagueRules();
+  for (const text of [
+    'unless a separate league reset rule is introduced',
+    'Win 2:0', 'Win 2:1', 'Lose 1:2', 'Lose 0:2',
+    'only final standings',
+  ]) {
+    assert.ok(html.includes(text), `missing: ${text}`);
+  }
+});

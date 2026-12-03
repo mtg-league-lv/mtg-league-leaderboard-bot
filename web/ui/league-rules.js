@@ -107,10 +107,11 @@ export function renderLeagueRules() {
   <p><strong>Participating in Commander events</strong> — if a player wishes to suffer some more, they can create an EDH deck using cards from their league collection and participate in any of the commander events. The store credit earned from these events ISN'T added to league credit, but promo cards are. You are not required to play the entire commander event with the league deck — one match is sufficient.</p>
 
   <h1>📈 League Rating (eloScore)</h1>
-  <p>Every league player has a rating that changes with their match results in the weekly Standard tournaments. Ratings carry over between tournaments and seasons — they are not reset.</p>
+  <p>Every league player has a rating that changes with their match results in the weekly Standard tournaments. Ratings carry over between tournaments and seasons — they are not reset unless a separate league reset rule is introduced.</p>
   <ul>
     <li>Every new player starts at <strong>500</strong>.</li>
     <li>Ratings are recalculated automatically after each new tournament, round by round: each match uses the ratings both players had after the previous round.</li>
+    <li>Only matches with recorded results are rated. An event that has only final standings (no round-by-round results) does not change ratings.</li>
     <li>Every rating change is kept in a history for auditing.</li>
   </ul>
 
@@ -124,6 +125,15 @@ export function renderLeagueRules() {
     </tbody>
   </table>
   <p>Game points are earned for <em>every</em> game you win, not only for winning the match — so the loser of a 2:1 still gets points for their one game before the loss penalty.</p>
+  <table class="rules-table">
+    <thead><tr><th>Best-of-three result</th><th>Rating change</th></tr></thead>
+    <tbody>
+      <tr><td>Win 2:0</td><td>2 × 25 × multiplier, +25</td></tr>
+      <tr><td>Win 2:1</td><td>2 × 25 × multiplier, +25</td></tr>
+      <tr><td>Lose 1:2</td><td>1 × 25 × multiplier, −25</td></tr>
+      <tr><td>Lose 0:2</td><td>−25</td></tr>
+    </tbody>
+  </table>
 
   <h2>Difficulty Multiplier</h2>
   <p>Beating a stronger opponent is worth more. The <strong>lower-rated</strong> player gets a multiplier based on the rating difference; the higher-rated player always uses 1.0.</p>
