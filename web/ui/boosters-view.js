@@ -21,6 +21,12 @@ function rowLabel(t) {
   return t.kind ?? '';
 }
 
+// Transaction date as YYYY-MM-DD (UTC); empty if missing or unparseable.
+function rowDate(t) {
+  const d = new Date(t.created_at);
+  return Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
+}
+
 function tileHtml(p) {
   const cls = p.affordable ? 'booster-buy' : 'booster-buy disabled';
   const dis = p.affordable ? '' : ' disabled aria-disabled="true"';
@@ -55,7 +61,8 @@ export function renderBoostersStatus(message) {
 export function renderBoosters(transactions, { readOnly = false } = {}) {
   const balance = balanceOf(transactions);
   const rows = transactions.map(t =>
-    `<li class="booster-row"><span class="booster-row-label">${esc(rowLabel(t))}</span>` +
+    `<li class="booster-row"><span class="booster-row-date">${esc(rowDate(t))}</span>` +
+    `<span class="booster-row-label">${esc(rowLabel(t))}</span>` +
     `<span class="booster-row-delta">${signed(t.delta)}</span></li>`).join('');
   const controls = readOnly ? '' :
     `<div class="booster-products">${affordability(balance).map(tileHtml).join('')}</div>` +
