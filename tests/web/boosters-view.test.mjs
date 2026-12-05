@@ -38,6 +38,13 @@ test('balance 5: affordable tiles show counts, others disabled', () => {
   assert.ok(/class="booster-buy disabled"/.test(tile(html, 'bundle')));
 });
 
+test('history rows show the transaction date', () => {
+  const html = renderBoosters([
+    { delta: 1, kind: 'attendance', created_at: '2026-12-05T10:30:00Z' },
+  ]);
+  assert.match(html, /<span class="booster-row-date">2026-12-05<\/span>/);
+});
+
 test('history rows: labels, signed deltas, input order, hidden list', () => {
   const html = renderBoosters([
     { delta: -3, kind: 'purchase', product: 'draft', created_at: '3' },
