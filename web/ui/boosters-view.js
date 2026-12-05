@@ -1,0 +1,64 @@
+import { affordability, balanceOf, PRODUCTS } from '../lib/boosters.js';
+
+const BALANCE_ICON = 'icons/boosters/booster.png';
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function signed(n) {
+  return n < 0 ? `−${Math.abs(n)}` : `+${n}`;
+}
+
+function rowLabel(t) {
+  if (t.kind === 'attendance') return 'Attended';
+  if (t.kind === 'topup') return `Top up: ${t.reason ?? ''}`;
+  if (t.kind === 'purchase') {
+    const p = PRODUCTS.find(x => x.id === t.product);
+    return `Bought ${p ? p.label : t.product ?? ''}`;
+  }
+  return t.kind ?? '';
+}
+
+function tileHtml(p) {
+  const cls = p.affordable ? 'booster-buy' : 'booster-buy disabled';
+  const dis = p.affordable ? '' : ' disabled aria-disabled="true"';
+  const count = p.affordable ? `<span class="booster-count">×${p.count}</span>` : '';
+  return `<button type="button" class="${cls}" data-product="${esc(p.id)}"${dis}>` +
+    `<img src="${esc(p.icon)}" alt="" />` +
+    `<span class="booster-label">${esc(p.label)}</span>${count}</button>`;
+}
+
+// Booster section. `transactions` is ordered newest-first (rendered as given).
+export function renderBoosters(transactions) {
+  const balance = balanceOf(transactions);
+  const tiles = affordability(balance).map(tileHtml).join('');
+  const rows = transactions.map(t =>
+    `<li class="booster-row"><span class="booster-row-label">${esc(rowLabel(t))}</span>` +
+    `<span class="booster-row-delta">${signed(t.delta)}</span></li>`).join('');
+  return '<section class="boosters">' +
+    `<div class="booster-balance"><img src="${BALANCE_ICON}" alt="" /><span class="booster-balance-num">${balance}</span></div>` +
+    `<div class="booster-products">${tiles}</div>` +
+    '<button type="button" id="booster-add" class="booster-add">Add virtual booster</button>' +
+    '<button type="button" id="booster-history-toggle" class="booster-history-toggle">Transaction history</button>' +
+    `<ul id="booster-history" class="booster-history" hidden>${rows}</ul>` +
+    '</section>';
+}
+
+export function renderBuyConfirm(product) {
+  return '<div class="booster-modal">' +
+    `<p>Buy <strong>${esc(product.label)}</strong> for <strong>${product.cost}</strong> booster${product.cost === 1 ? '' : 's'}?</p>` +
+    '<div class="modal-actions">' +
+    `<button type="button" id="buy-confirm" data-product="${esc(product.id)}">Confirm</button>` +
+    '<button type="button" id="buy-cancel">Cancel</button></div></div>';
+}
+
+export function renderTopUpForm() {
+  return '<div class="booster-modal">' +
+    '<label>Amount <input type="number" id="topup-amount" min="1" step="1" value="1" /></label>' +
+    '<label>Reason <input type="text" id="topup-reason" /></label>' +
+    '<div class="modal-actions">' +
+    '<button type="button" id="topup-confirm">Confirm</button>' +
+    '<button type="button" id="topup-cancel">Cancel</button></div></div>';
+}

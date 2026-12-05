@@ -18,10 +18,15 @@ import { saveDeck } from './lib/deck-edit.js';
 import { sanitizeNotes } from './lib/notes.js';
 import { loadNotes, saveNotes } from './lib/notes-data.js';
 import { PWA_TOAST_SEEN_KEY, mobilePlatform, shouldShowPwaToast, renderPwaToast } from './ui/pwa-toast.js';
+import { renderBoosters, renderBuyConfirm, renderTopUpForm } from './ui/boosters-view.js';
+import { loadBoosterTransactions } from './lib/booster-data.js';
+import { addBoosters, buyProduct } from './lib/booster-actions.js';
+import { PRODUCTS } from './lib/boosters.js';
 
 const state = {
   tournaments: [], achievements: new Map(), ratings: new Map(), ratingHistory: new Map(), players: [], user: null, associatedName: null,
   notes: '', renderLeaderboard: null, showAccount: null, renderTournamentView: null,
+  boosters: [], playerKey: null,
 };
 
 const client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -30,7 +35,9 @@ const redirectTo = () => location.origin + location.pathname;
 async function refreshViewer() {
   state.user = await currentUser(client);
   const key = state.user ? await associatedPlayerKey(client) : null;
+  state.playerKey = key;
   state.associatedName = associatedName(key ? { player_key: key } : null, state.players);
+  state.boosters = (state.user && state.associatedName) ? await loadBoosterTransactions(client) : [];
   state.notes = state.user ? await loadNotes(client) : '';
   document.getElementById('auth-control').innerHTML = renderAuthControl(state.user);
 }
@@ -63,6 +70,21 @@ async function boot() {
     if (state.renderTournamentView) state.renderTournamentView();
     if (location.hash === '#account' && state.showAccount) state.showAccount();
   });
+}
+
+// Minimal modal: an overlay appended to <body>. `wire(overlay, close)` binds the
+// dialog's buttons; the overlay closes on a backdrop click. No existing pattern to
+// reuse, so this stays small and local.
+function openBoosterModal(innerHtml, wire) {
+  const overlay = document.createElement('div');
+  overlay.className = 'booster-overlay';
+  overlay.innerHTML = innerHtml;
+  const close = () => overlay.remove();
+  overlay.addEventListener('click', event => {
+    if (event.target === overlay) close();
+  });
+  document.body.appendChild(overlay);
+  wire(overlay, close);
 }
 
 const SUMMER_2026 = '2026-2';
@@ -125,7 +147,8 @@ function setupTabs() {
     profileView.innerHTML = renderProfile(
       name, playerProfile(tournaments, name), seasonsForPlayer(name), season,
       { achievements: state.achievements.get(name) ?? [], rating: state.ratings.get(name) ?? null,
-        ratingHistory: state.ratingHistory.get(name) ?? [] },
+        ratingHistory: state.ratingHistory.get(name) ?? [],
+        boostersHtml: name === state.associatedName ? renderBoosters(state.boosters) : '' },
     );
   }
   function showProfile(name) {
@@ -149,6 +172,7 @@ function setupTabs() {
       achievements: state.achievements.get(name) ?? [],
       rating: state.ratings.get(name) ?? null,
       ratingHistory: state.ratingHistory.get(name) ?? [],
+      boostersHtml: renderBoosters(state.boosters),
       notes: state.notes,
     };
   }
@@ -201,6 +225,66 @@ function setupTabs() {
       renderProfileFor(profileName, event.target.value);
     }
   });
+  // Booster interactions (own profile + Account embed). Delegated from the
+  // persistent container so handlers survive each re-render.
+  function rerenderBoosterHost(view) {
+    const season = view.querySelector('#profile-season')?.value ?? 'all';
+    if (view === profileView && profileName) renderProfileFor(profileName, season);
+    else if (view === accountView) accountView.innerHTML = renderAccount(state.user, linkedFor(season));
+  }
+  async function reloadBoosters(view) {
+    state.boosters = await loadBoosterTransactions(client);
+    rerenderBoosterHost(view);
+  }
+  function wireBoosters(view) {
+    view.addEventListener('click', async event => {
+      const tile = event.target.closest('.booster-buy');
+      if (tile && !tile.disabled) {
+        const product = PRODUCTS.find(p => p.id === tile.dataset.product);
+        if (!product) return;
+        openBoosterModal(renderBuyConfirm(product), (overlay, close) => {
+          overlay.querySelector('#buy-cancel')?.addEventListener('click', close);
+          overlay.querySelector('#buy-confirm')?.addEventListener('click', async confirmEvent => {
+            const id = confirmEvent.currentTarget.dataset.product;
+            confirmEvent.currentTarget.disabled = true;
+            try {
+              await buyProduct(client, state.playerKey, id);
+              await reloadBoosters(view);
+              close();
+            } catch {
+              confirmEvent.currentTarget.disabled = false;
+            }
+          });
+        });
+        return;
+      }
+      if (event.target.closest('#booster-add')) {
+        openBoosterModal(renderTopUpForm(), (overlay, close) => {
+          overlay.querySelector('#topup-cancel')?.addEventListener('click', close);
+          overlay.querySelector('#topup-confirm')?.addEventListener('click', async confirmEvent => {
+            const amount = Math.floor(Number(overlay.querySelector('#topup-amount')?.value));
+            const reason = (overlay.querySelector('#topup-reason')?.value ?? '').trim();
+            if (!(amount >= 1) || !reason) return;
+            confirmEvent.currentTarget.disabled = true;
+            try {
+              await addBoosters(client, state.playerKey, amount, reason);
+              await reloadBoosters(view);
+              close();
+            } catch {
+              confirmEvent.currentTarget.disabled = false;
+            }
+          });
+        });
+        return;
+      }
+      if (event.target.closest('#booster-history-toggle')) {
+        const history = view.querySelector('#booster-history');
+        if (history) history.hidden = !history.hidden;
+      }
+    });
+  }
+  wireBoosters(profileView);
+  wireBoosters(accountView);
   function route() {
     const match = location.hash.match(/^#player\/(.+)$/);
     if (match) showProfile(decodeURIComponent(match[1]));

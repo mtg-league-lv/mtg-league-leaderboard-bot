@@ -7,6 +7,7 @@ from bot.rating import RatingChange
 
 PAGE_SIZE = 1000
 WRITE_CHUNK = 500
+ATTENDANCE_SEASON_START = date(2025, 12, 1)
 
 
 class Store:
@@ -76,6 +77,29 @@ class Store:
             for r in rounds
         ]
         self._db.table("round_results").insert(rows).execute()
+        self.award_attendance(
+            tournament_id, event_date, sorted({r.player_key for r in rounds})
+        )
+
+    def award_attendance(
+        self, tournament_id: int, event_date: date, player_keys: list[str]
+    ) -> None:
+        if event_date < ATTENDANCE_SEASON_START:
+            return
+        rows = [
+            {
+                "player_key": k,
+                "delta": 1,
+                "kind": "attendance",
+                "tournament_id": tournament_id,
+            }
+            for k in player_keys
+        ]
+        if not rows:
+            return
+        self._db.table("booster_transactions").upsert(
+            rows, on_conflict="player_key,tournament_id", ignore_duplicates=True
+        ).execute()
 
     def fetch_tournament_stats(self, start: date, end: date) -> list[dict]:
         resp = (

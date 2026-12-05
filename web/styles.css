@@ -561,3 +561,99 @@ select {
 .rh-change.down { color: var(--down); }
 .rh-after { font-weight: 500; }
 .rh-start { margin-top: 10px; padding-top: 6px; border-top: 1px solid var(--border); color: var(--muted); }
+
+/* Virtual boosters (own profile + Account embed) */
+.boosters { margin-top: 10px; }
+.booster-balance { display: flex; align-items: center; gap: 10px; margin: 4px 0 12px; }
+.booster-balance img { width: 30px; height: 30px; object-fit: contain; }
+.booster-balance-num { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.booster-products { display: flex; flex-wrap: wrap; gap: 10px; }
+.booster-buy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 84px;
+  padding: 10px 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.booster-buy:hover:not(.disabled) { border-color: var(--accent-text); }
+.booster-buy img { width: 40px; height: 40px; object-fit: contain; }
+.booster-label { font-size: 13px; font-weight: 500; }
+.booster-count { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.booster-buy.disabled { opacity: 0.45; cursor: not-allowed; }
+.booster-add, .booster-history-toggle {
+  margin-top: 12px;
+  margin-right: 8px;
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.booster-add:hover, .booster-history-toggle:hover { border-color: var(--accent-text); }
+.booster-history { list-style: none; margin: 12px 0 0; padding: 0; }
+.booster-history[hidden] { display: none; }
+.booster-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+.booster-row:last-child { border-bottom: 0; }
+.booster-row-delta { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+
+/* Booster modal overlay + dialog */
+.booster-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.45);
+}
+.booster-modal {
+  width: 100%;
+  max-width: 340px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+  padding: 20px 22px;
+}
+.booster-modal p { margin: 0 0 16px; font-size: 15px; }
+.booster-modal label { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; font-size: 13px; color: var(--muted); }
+.booster-modal input {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.booster-modal .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.booster-modal .modal-actions button {
+  padding: 7px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.booster-modal #buy-confirm, .booster-modal #topup-confirm {
+  border-color: var(--accent-bg);
+  background: var(--accent-bg);
+  color: var(--accent-text);
+}
