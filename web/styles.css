@@ -562,7 +562,7 @@ select {
 .rh-after { font-weight: 500; }
 .rh-start { margin-top: 10px; padding-top: 6px; border-top: 1px solid var(--border); color: var(--muted); }
 
-/* Virtual boosters (own profile + Account embed) */
+/* League Boosters (own profile + Account embed) */
 .boosters { margin-top: 10px; }
 .booster-balance { display: flex; align-items: center; gap: 10px; margin: 4px 0 12px; }
 .booster-balance img { width: 30px; height: 30px; object-fit: contain; }
@@ -583,10 +583,16 @@ select {
   cursor: pointer;
 }
 .booster-buy:hover:not(.disabled) { border-color: var(--accent-text); }
-.booster-buy img { width: 40px; height: 40px; object-fit: contain; }
+.booster-icon { position: relative; width: 40px; height: 40px; }
+.booster-icon img { position: absolute; inset: 0; width: 40px; height: 40px; object-fit: contain; }
+/* Greyed base; colour layer revealed from the bottom by the --fill share. */
+.booster-icon-base { filter: grayscale(1); opacity: 0.4; }
+.booster-icon-fill { clip-path: inset(calc(100% - var(--fill, 100%)) 0 0 0); }
 .booster-label { font-size: 13px; font-weight: 500; }
+.booster-price { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .booster-count { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.booster-buy.disabled { opacity: 0.45; cursor: not-allowed; }
+.booster-balance-unit { font-size: 14px; color: var(--muted); font-weight: 500; }
+.booster-buy.disabled { cursor: not-allowed; }
 .booster-add, .booster-history-toggle {
   margin-top: 12px;
   margin-right: 8px;

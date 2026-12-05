@@ -25,9 +25,17 @@ function tileHtml(p) {
   const cls = p.affordable ? 'booster-buy' : 'booster-buy disabled';
   const dis = p.affordable ? '' : ' disabled aria-disabled="true"';
   const count = p.affordable ? `<span class="booster-count">×${p.count}</span>` : '';
+  const fill = Math.round((p.progress ?? (p.affordable ? 1 : 0)) * 100);
+  // Two stacked copies of the icon: a greyed base, and a full-colour layer
+  // clipped to the bottom `--fill` share (progress toward the cost).
+  const icon =
+    `<span class="booster-icon" style="--fill:${fill}%">` +
+    `<img class="booster-icon-base" src="${esc(p.icon)}" alt="" />` +
+    `<img class="booster-icon-fill" src="${esc(p.icon)}" alt="" /></span>`;
   return `<button type="button" class="${cls}" data-product="${esc(p.id)}"${dis}>` +
-    `<img src="${esc(p.icon)}" alt="" />` +
-    `<span class="booster-label">${esc(p.label)}</span>${count}</button>`;
+    icon +
+    `<span class="booster-label">${esc(p.label)}</span>` +
+    `<span class="booster-price">${p.cost} LB</span>${count}</button>`;
 }
 
 // Booster section. `transactions` is ordered newest-first (rendered as given).
@@ -38,9 +46,9 @@ export function renderBoosters(transactions) {
     `<li class="booster-row"><span class="booster-row-label">${esc(rowLabel(t))}</span>` +
     `<span class="booster-row-delta">${signed(t.delta)}</span></li>`).join('');
   return '<section class="boosters">' +
-    `<div class="booster-balance"><img src="${BALANCE_ICON}" alt="" /><span class="booster-balance-num">${balance}</span></div>` +
+    `<div class="booster-balance" title="League Boosters"><img src="${BALANCE_ICON}" alt="League Boosters" /><span class="booster-balance-num">${balance}</span><span class="booster-balance-unit">LB</span></div>` +
     `<div class="booster-products">${tiles}</div>` +
-    '<button type="button" id="booster-add" class="booster-add">Add virtual booster</button>' +
+    '<button type="button" id="booster-add" class="booster-add">Add League Booster</button>' +
     '<button type="button" id="booster-history-toggle" class="booster-history-toggle">Transaction history</button>' +
     `<ul id="booster-history" class="booster-history" hidden>${rows}</ul>` +
     '</section>';

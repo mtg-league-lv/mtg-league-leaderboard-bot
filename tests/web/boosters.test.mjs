@@ -32,5 +32,14 @@ test('affordability(0) affords nothing', () => {
   for (const r of affordability(0)) {
     assert.equal(r.affordable, false);
     assert.equal(r.count, 0);
+    assert.equal(r.progress, 0);
   }
+});
+
+test('affordability progress is the share of cost covered (1 once affordable)', () => {
+  const by = Object.fromEntries(affordability(1).map(x => [x.id, x]));
+  assert.equal(by.booster.progress, 1); // 1 >= cost 1
+  assert.ok(Math.abs(by.draft.progress - 1 / 3) < 1e-9); // 1 of 3
+  assert.ok(Math.abs(by.collector.progress - 1 / 5) < 1e-9); // 1 of 5
+  assert.equal(affordability(6).find(x => x.id === 'bundle').progress, 6 / 9);
 });
