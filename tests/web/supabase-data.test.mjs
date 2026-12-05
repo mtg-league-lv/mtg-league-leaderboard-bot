@@ -108,3 +108,14 @@ test('loadSiteData still loads when the rating query fails (column not migrated)
   assert.equal(data.tournaments.length, 1);
   assert.equal(data.ratings.size, 0);
 });
+
+test('loadSiteData maps every display name to its player key', async () => {
+  const client = new FakeClient({
+    tournaments: [{ id: 1, name: 'A', event_date: '2026-07-06' }],
+    round_results: [res(1, 1, 1, 'Annie', 'ann', 2, 1, 0, 0)],
+    players: [{ player_key: 'ann', display_name: 'Ann', is_league: true },
+              { player_key: 'bob', display_name: 'Bob', is_league: true }],
+  });
+  const { playerKeys } = await loadSiteData(client);
+  assert.deepEqual([...playerKeys].sort(), [['Ann', 'ann'], ['Annie', 'ann'], ['Bob', 'bob']]);
+});

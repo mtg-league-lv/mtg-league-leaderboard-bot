@@ -562,7 +562,7 @@ select {
 .rh-after { font-weight: 500; }
 .rh-start { margin-top: 10px; padding-top: 6px; border-top: 1px solid var(--border); color: var(--muted); }
 
-/* League Boosters (own profile + Account embed) */
+/* League Boosters (profiles + Account embed; other players' are view-only) */
 .boosters { margin-top: 10px; }
 .booster-balance { display: flex; align-items: center; gap: 10px; margin: 4px 0 12px; }
 .booster-balance img { width: 30px; height: 30px; object-fit: contain; }

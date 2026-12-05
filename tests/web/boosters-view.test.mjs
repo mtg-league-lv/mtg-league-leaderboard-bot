@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { renderBoosters, renderBuyConfirm, renderTopUpForm } from '../../web/ui/boosters-view.js';
+import { renderBoosters, renderBoostersStatus, renderBuyConfirm, renderTopUpForm } from '../../web/ui/boosters-view.js';
 import { PRODUCTS } from '../../web/lib/boosters.js';
 
 function tile(html, id) {
@@ -67,4 +67,33 @@ test('top-up form has amount and reason inputs', () => {
   assert.ok(html.includes('id="topup-amount"'));
   assert.ok(html.includes('id="topup-reason"'));
   assert.ok(html.includes('min="1"'));
+});
+
+test('read-only: balance and history, no spend or add controls', () => {
+  const html = renderBoosters([
+    { delta: -3, kind: 'purchase', product: 'draft', created_at: '2' },
+    { delta: 10, kind: 'topup', reason: '<img src=x>', created_at: '1' },
+  ], { readOnly: true });
+  assert.match(html, /booster-balance-num">7</);
+  assert.ok(html.includes('id="booster-history-toggle"'));
+  assert.ok(html.includes('Transaction history'));
+  assert.ok(html.includes('Bought Draft'));
+  assert.ok(html.includes('Top up: &lt;img src=x&gt;'));
+  assert.ok(!html.includes('booster-buy'));
+  assert.ok(!html.includes('data-product'));
+  assert.ok(!html.includes('booster-add'));
+  assert.equal((html.match(/<button/g) || []).length, 1);
+});
+
+test('read-only with an empty ledger says so', () => {
+  const html = renderBoosters([], { readOnly: true });
+  assert.match(html, /booster-balance-num">0</);
+  assert.ok(html.includes('No transactions yet.'));
+});
+
+test('status placeholder keeps the section but offers no controls', () => {
+  const html = renderBoostersStatus('Loading boosters…');
+  assert.ok(html.startsWith('<section class="boosters">'));
+  assert.ok(html.includes('Loading boosters…'));
+  assert.ok(!html.includes('<button'));
 });

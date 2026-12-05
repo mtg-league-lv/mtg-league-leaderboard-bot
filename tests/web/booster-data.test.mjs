@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadBoosterTransactions } from '../../web/lib/booster-data.js';
+import { loadBoosterTransactions, loadPlayerBoosterHistory } from '../../web/lib/booster-data.js';
 import { addBoosters, buyProduct } from '../../web/lib/booster-actions.js';
 
 // Fake client mirroring the supabase-js chain: from().select().order() and
@@ -67,4 +67,39 @@ test('buyProduct rejects an unknown product', async () => {
 test('an insert error makes addBoosters reject', async () => {
   const client = new FakeClient({ error: new Error('denied') });
   await assert.rejects(() => addBoosters(client, 'ann', 1, 'x'), /denied/);
+});
+
+// Fake for the rpc chain: rpc().range() resolving to one page.
+function rpcClient(rows, error = null) {
+  const calls = [];
+  return {
+    calls,
+    rpc(fn, args) {
+      return {
+        async range(start, end) {
+          calls.push({ fn, args, start, end });
+          return error ? { data: null, error } : { data: rows.slice(start, end + 1), error: null };
+        },
+      };
+    },
+  };
+}
+
+test('loadPlayerBoosterHistory reads one player through the read-only function', async () => {
+  const rows = [{ delta: 1, kind: 'topup' }];
+  const client = rpcClient(rows);
+  assert.deepEqual(await loadPlayerBoosterHistory(client, 'bob'), rows);
+  assert.deepEqual(client.calls, [
+    { fn: 'player_booster_history', args: { p_player_key: 'bob' }, start: 0, end: 999 },
+  ]);
+});
+
+test('loadPlayerBoosterHistory pages past the response cap so the balance is complete', async () => {
+  const client = rpcClient(Array.from({ length: 1001 }, () => ({ delta: 1 })));
+  assert.equal((await loadPlayerBoosterHistory(client, 'bob')).length, 1001);
+  assert.equal(client.calls.length, 2);
+});
+
+test('loadPlayerBoosterHistory throws on a query error', async () => {
+  await assert.rejects(() => loadPlayerBoosterHistory(rpcClient([], new Error('boom')), 'bob'), /boom/);
 });

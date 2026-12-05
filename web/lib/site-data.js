@@ -62,6 +62,15 @@ export function buildSiteData(tournaments, results, leagueKeys = null) {
   return { tournaments: outTournaments };
 }
 
+// player_key by display name, matched the same way as achievements; the roster
+// display name wins.
+export function playerKeysByName(results, players) {
+  const byName = new Map();
+  for (const r of results) byName.set(r.player_name, r.player_key);
+  for (const p of players) if (p.display_name != null) byName.set(p.display_name, p.player_key);
+  return byName;
+}
+
 export function achievementsByName(achievements, results, players) {
   const byKey = new Map();
   for (const a of achievements) {
