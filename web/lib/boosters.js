@@ -21,3 +21,13 @@ export function affordability(balance) {
     progress: p.cost > 0 ? Math.min(balance / p.cost, 1) : 1,
   }));
 }
+
+// Which booster section a player's profile gets for this viewer: their own
+// (with controls), another player's (view only) or none. Only linked viewers see
+// anything. An alias of the viewer's own key shows nothing, as before.
+export function boosterTarget(name, { associatedName, playerKey, playerKeys }) {
+  if (associatedName && name === associatedName) return { mode: 'own', key: playerKey };
+  const key = playerKeys.get(name);
+  if (!associatedName || !key || key === playerKey) return { mode: 'none', key: null };
+  return { mode: 'other', key };
+}

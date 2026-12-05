@@ -18,15 +18,15 @@ import { saveDeck } from './lib/deck-edit.js';
 import { sanitizeNotes } from './lib/notes.js';
 import { loadNotes, saveNotes } from './lib/notes-data.js';
 import { PWA_TOAST_SEEN_KEY, mobilePlatform, shouldShowPwaToast, renderPwaToast } from './ui/pwa-toast.js';
-import { renderBoosters, renderBuyConfirm, renderTopUpForm } from './ui/boosters-view.js';
-import { loadBoosterTransactions } from './lib/booster-data.js';
+import { renderBoosters, renderBoostersStatus, renderBuyConfirm, renderTopUpForm } from './ui/boosters-view.js';
+import { loadBoosterTransactions, loadPlayerBoosterHistory } from './lib/booster-data.js';
 import { addBoosters, buyProduct } from './lib/booster-actions.js';
-import { PRODUCTS } from './lib/boosters.js';
+import { PRODUCTS, boosterTarget } from './lib/boosters.js';
 
 const state = {
   tournaments: [], achievements: new Map(), ratings: new Map(), ratingHistory: new Map(), players: [], user: null, associatedName: null,
   notes: '', renderLeaderboard: null, showAccount: null, renderTournamentView: null,
-  boosters: [], playerKey: null,
+  boosters: [], playerKey: null, playerKeys: new Map(), refreshProfile: null,
 };
 
 const client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -47,6 +47,7 @@ async function boot() {
     const data = await loadSiteData(client);
     state.tournaments = data.tournaments;
     state.players = data.players;
+    state.playerKeys = data.playerKeys;
     state.achievements = data.achievements;
     state.ratings = data.ratings;
     state.ratingHistory = data.ratingHistory;
@@ -65,7 +66,9 @@ async function boot() {
   document.getElementById('rules-view').innerHTML = renderLeagueRules();
 
   onUserChange(client, async () => {
+    const viewerBefore = state.playerKey;
     await refreshViewer();
+    if (state.playerKey !== viewerBefore && state.refreshProfile) state.refreshProfile();
     if (state.renderLeaderboard) state.renderLeaderboard();
     if (state.renderTournamentView) state.renderTournamentView();
     if (location.hash === '#account' && state.showAccount) state.showAccount();
@@ -123,6 +126,8 @@ function setupTabs() {
   const accountView = document.getElementById('view-account');
   let active = tabs[0];
   let profileName = null;
+  // Another player's ledger for the open profile: { key, rows, failed } | null.
+  let viewed = null;
 
   function showActiveTab() {
     profileView.hidden = true;
@@ -140,6 +145,31 @@ function setupTabs() {
       .sort((a, b) => b[0].localeCompare(a[0]))
       .map(([key, label]) => ({ key, label }));
   }
+  function boostersFor(name) {
+    const { mode } = boosterTarget(name, state);
+    if (mode === 'own') return renderBoosters(state.boosters);
+    if (mode === 'none' || !viewed) return '';
+    if (viewed.failed) return renderBoostersStatus("Couldn't load boosters.");
+    if (!viewed.rows) return renderBoostersStatus('Loading boosters…');
+    return renderBoosters(viewed.rows, { readOnly: true });
+  }
+  // Fetched afresh each time a profile opens. `viewed` is set before the first
+  // await, so the caller can render the loading state straight away.
+  async function loadViewedBoosters(name) {
+    const { mode, key } = boosterTarget(name, state);
+    const request = mode === 'other' ? { key, rows: null, failed: false } : null;
+    viewed = request;
+    if (!request) return;
+    try {
+      request.rows = await loadPlayerBoosterHistory(client, key);
+    } catch {
+      request.failed = true;
+    }
+    if (viewed !== request) return; // another profile or viewer since
+    // Swap just this section, leaving the rest of the profile as the user has it.
+    const section = profileView.querySelector('.boosters');
+    if (section) section.outerHTML = boostersFor(name);
+  }
   function renderProfileFor(name, season) {
     const tournaments = season === 'all'
       ? state.tournaments
@@ -148,13 +178,14 @@ function setupTabs() {
       name, playerProfile(tournaments, name), seasonsForPlayer(name), season,
       { achievements: state.achievements.get(name) ?? [], rating: state.ratings.get(name) ?? null,
         ratingHistory: state.ratingHistory.get(name) ?? [],
-        boostersHtml: name === state.associatedName ? renderBoosters(state.boosters) : '' },
+        boostersHtml: boostersFor(name) },
     );
   }
   function showProfile(name) {
     profileName = name;
     for (const t of tabs) t.view.hidden = true;
     accountView.hidden = true;
+    loadViewedBoosters(name);
     renderProfileFor(name, 'all');
     profileView.hidden = false;
     window.scrollTo(0, 0);
@@ -184,6 +215,13 @@ function setupTabs() {
     window.scrollTo(0, 0);
   }
   state.showAccount = showAccount;
+  // The viewer changed: what an open profile may show changed with them.
+  state.refreshProfile = () => {
+    if (profileView.hidden || !profileName) return;
+    const season = profileView.querySelector('#profile-season')?.value ?? 'all';
+    loadViewedBoosters(profileName);
+    renderProfileFor(profileName, season);
+  };
   // The profile's "?" next to the rating toggles its eloScore history.
   for (const view of [profileView, accountView]) {
     view.addEventListener('click', event => {
@@ -225,8 +263,10 @@ function setupTabs() {
       renderProfileFor(profileName, event.target.value);
     }
   });
-  // Booster interactions (own profile + Account embed). Delegated from the
-  // persistent container so handlers survive each re-render.
+  // Booster interactions (profiles + Account embed). Delegated from the
+  // persistent container so handlers survive each re-render. Another player's
+  // section renders only the history toggle, and writes always use the viewer's
+  // own key (state.playerKey).
   function rerenderBoosterHost(view) {
     const season = view.querySelector('#profile-season')?.value ?? 'all';
     if (view === profileView && profileName) renderProfileFor(profileName, season);
@@ -432,6 +472,7 @@ function setupTournaments() {
       const data = await loadSiteData(client);
       state.tournaments = data.tournaments;
       state.players = data.players;
+      state.playerKeys = data.playerKeys;
       state.achievements = data.achievements;
     state.ratings = data.ratings;
     state.ratingHistory = data.ratingHistory;

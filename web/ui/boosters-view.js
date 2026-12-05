@@ -38,20 +38,34 @@ function tileHtml(p) {
     `<span class="booster-price">${p.cost} LB</span>${count}</button>`;
 }
 
+const HISTORY_TOGGLE =
+  '<button type="button" id="booster-history-toggle" class="booster-history-toggle">Transaction history</button>';
+
+function section(inner) {
+  return `<section class="boosters">${inner}</section>`;
+}
+
+// Stand-in while another player's ledger is loading, or if it can't be read.
+export function renderBoostersStatus(message) {
+  return section(`<div class="profile-empty">${esc(message)}</div>`);
+}
+
 // Booster section. `transactions` is ordered newest-first (rendered as given).
-export function renderBoosters(transactions) {
+// `readOnly` is another player's section: balance and history, no spend or add.
+export function renderBoosters(transactions, { readOnly = false } = {}) {
   const balance = balanceOf(transactions);
-  const tiles = affordability(balance).map(tileHtml).join('');
   const rows = transactions.map(t =>
     `<li class="booster-row"><span class="booster-row-label">${esc(rowLabel(t))}</span>` +
     `<span class="booster-row-delta">${signed(t.delta)}</span></li>`).join('');
-  return '<section class="boosters">' +
+  const controls = readOnly ? '' :
+    `<div class="booster-products">${affordability(balance).map(tileHtml).join('')}</div>` +
+    '<button type="button" id="booster-add" class="booster-add">Add League Booster</button>';
+  const empty = readOnly && !rows ? '<li class="booster-row">No transactions yet.</li>' : '';
+  return section(
     `<div class="booster-balance" title="League Boosters"><img src="${BALANCE_ICON}" alt="League Boosters" /><span class="booster-balance-num">${balance}</span><span class="booster-balance-unit">LB</span></div>` +
-    `<div class="booster-products">${tiles}</div>` +
-    '<button type="button" id="booster-add" class="booster-add">Add League Booster</button>' +
-    '<button type="button" id="booster-history-toggle" class="booster-history-toggle">Transaction history</button>' +
-    `<ul id="booster-history" class="booster-history" hidden>${rows}</ul>` +
-    '</section>';
+    controls +
+    HISTORY_TOGGLE +
+    `<ul id="booster-history" class="booster-history" hidden>${rows}${empty}</ul>`);
 }
 
 export function renderBuyConfirm(product) {

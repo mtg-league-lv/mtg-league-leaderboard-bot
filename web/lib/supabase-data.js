@@ -1,7 +1,7 @@
 // Thin I/O wrapper: page the three tables through an injected Supabase client
 // and build the site shape. The client is a parameter (never imported here) so
 // the module carries no CDN dependency and is unit-testable in Node.
-import { buildSiteData, achievementsByName, ratingsByName, ratingHistoryByName } from './site-data.js';
+import { buildSiteData, playerKeysByName, achievementsByName, ratingsByName, ratingHistoryByName } from './site-data.js';
 
 const PAGE_SIZE = 1000;
 
@@ -53,6 +53,7 @@ export async function loadSiteData(client) {
   return {
     ...site,
     players,
+    playerKeys: playerKeysByName(results, players),
     achievements: achievementsByName(achievements, results, players),
     ratings: ratingsByName(ratings, results, players),
     ratingHistory: ratingHistoryByName(ratingChanges, results, players, site.tournaments),

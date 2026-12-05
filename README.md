@@ -23,7 +23,8 @@ monthly leaderboard. Runs as two GitHub Actions cron jobs.
 
 ### 2. Supabase
 1. Create a Supabase project.
-2. Run `supabase/schema.sql` in the SQL editor.
+2. Run `supabase/schema.sql` in the SQL editor. On an existing project, run the
+   new files in `supabase/migrations/` instead.
 3. Copy the project URL and the service-role key.
 
 ### 3. GitHub secrets
