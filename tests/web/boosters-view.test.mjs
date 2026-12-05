@@ -16,8 +16,16 @@ test('empty: balance 0, five disabled tiles, add button', () => {
   assert.equal((html.match(/class="booster-buy/g) || []).length, 5);
   for (const p of PRODUCTS) assert.ok(/class="booster-buy disabled"/.test(tile(html, p.id)));
   assert.ok(html.includes('id="booster-add"'));
-  assert.ok(html.includes('Add virtual booster'));
+  assert.ok(html.includes('Add League Booster'));
   assert.ok(!html.includes('×'));
+});
+
+test('tiles show price tags and a proportional fill', () => {
+  const html = renderBoosters([{ delta: 1, kind: 'topup', reason: 'x', created_at: '1' }]);
+  assert.ok(tile(html, 'draft').includes('3 LB'));
+  assert.ok(tile(html, 'sealed').includes('6 LB'));
+  assert.match(tile(html, 'draft'), /--fill:33%/); // 1 of 3 covered
+  assert.match(tile(html, 'booster'), /--fill:100%/); // affordable → full colour
 });
 
 test('balance 5: affordable tiles show counts, others disabled', () => {
