@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { renderLeaderboard, renderBreakdown, sortLeaderboard, computeMovements } from '../../web/ui/leaderboard-view.js';
+import { renderLeaderboard, renderBreakdown, sortLeaderboard, computeMovements, eloBefore } from '../../web/ui/leaderboard-view.js';
 
 test('renders ranked rows with names, initials, and preserves order', () => {
   const html = renderLeaderboard([
@@ -164,6 +164,24 @@ test('movement cells are blank when no movement data is supplied', () => {
   assert.ok(!html.includes('move down'));
   assert.ok(!html.includes('NEW'));
   assert.match(html, /class="num move"><\/div>/);
+});
+
+test('eloBefore subtracts the latest-day changes from the current rating', () => {
+  const history = [
+    { date: '2026-12-07', change: 75 },
+    { date: '2026-12-07', change: -25 },
+    { date: '2026-11-30', change: 50 },
+  ];
+  assert.equal(eloBefore(650, history, '2026-12-07'), 600); // 650 - (75 - 25)
+});
+
+test('eloBefore returns current rating when there are no latest-day changes', () => {
+  assert.equal(eloBefore(500, [{ date: '2026-11-30', change: 25 }], '2026-12-07'), 500);
+  assert.equal(eloBefore(500, undefined, '2026-12-07'), 500);
+});
+
+test('eloBefore is null when the current rating is null', () => {
+  assert.equal(eloBefore(null, [], '2026-12-07'), null);
 });
 
 test('renderBreakdown lists tournaments, items, subtotals and total', () => {

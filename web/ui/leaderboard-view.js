@@ -35,6 +35,18 @@ function perEvent(row) {
   return (row.events ? row.points / row.events : 0).toFixed(1);
 }
 
+// The eloScore a player had before the season's latest tournament: their
+// current rating minus the rating changes dated on that latest day. Used to
+// order the "before" board for the movement (±) arrows. `historyEntries` is a
+// player's rating-history array ({ date, change, ... }) or undefined.
+export function eloBefore(currentElo, historyEntries, latestDate) {
+  if (currentElo == null) return null;
+  const delta = (historyEntries || [])
+    .filter(e => e.date === latestDate)
+    .reduce((sum, e) => sum + e.change, 0);
+  return currentElo - delta;
+}
+
 // Position change of each current row versus the previous (pre-latest-tournament)
 // board, both already sorted by the active sort. Returns name -> descriptor.
 export function computeMovements(currentSorted, previousSorted, hasPrevious) {
