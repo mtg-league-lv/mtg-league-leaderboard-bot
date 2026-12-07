@@ -1,6 +1,6 @@
 import { seasonKey, seasonLabel, tournamentsForSeason } from './lib/season.js';
 import { seasonLeaderboard, seasonLeaderboardBefore } from './lib/leaderboard.js';
-import { renderLeaderboard, renderBreakdown, sortLeaderboard, computeMovements } from './ui/leaderboard-view.js';
+import { renderLeaderboard, renderBreakdown, sortLeaderboard, computeMovements, eloBefore } from './ui/leaderboard-view.js';
 import { renderTournament } from './ui/tournament-view.js';
 import { renderRules } from './ui/rules.js';
 import { renderLeagueRules } from './ui/league-rules.js';
@@ -349,6 +349,9 @@ function setupLeaderboard() {
   const pop = document.getElementById('breakdown-popover');
   let currentRows = [];
   const sort = { col: 'points', dir: 'desc' };
+  // Winter 2027 (season key 2027-0) ranks by eloScore instead of total Points.
+  const WINTER_2027 = '2027-0';
+  let lastVariant = null;
 
   const byKey = new Map();
   for (const t of state.tournaments) byKey.set(seasonKey(t.date), seasonLabel(t.date));
@@ -364,14 +367,29 @@ function setupLeaderboard() {
 
   function render() {
     const key = select.value;
-    currentRows = sortLeaderboard(seasonLeaderboard(state.tournaments, key), sort);
+    const variant = key === WINTER_2027 ? 'elo' : 'points';
+    // Switching between an elo season and a points season resets to that
+    // variant's default sort; within a season the user's chosen sort persists.
+    if (variant !== lastVariant) {
+      sort.col = variant === 'elo' ? 'elo' : 'points';
+      sort.dir = 'desc';
+      lastVariant = variant;
+    }
+    const inSeason = state.tournaments.filter(t => seasonKey(t.date) === key);
+    const latestDate = inSeason.reduce((m, t) => (t.date > m ? t.date : m), '');
+    const withElo = row => ({ ...row, elo: state.ratings.get(row.name) ?? null });
+    const withEloBefore = row => ({
+      ...row,
+      elo: eloBefore(state.ratings.get(row.name) ?? null, state.ratingHistory.get(row.name), latestDate),
+    });
+
+    currentRows = sortLeaderboard(seasonLeaderboard(state.tournaments, key).map(withElo), sort);
     const before = seasonLeaderboardBefore(state.tournaments, key);
-    const previousRows = sortLeaderboard(before.rows, sort);
+    const previousRows = sortLeaderboard(before.rows.map(withEloBefore), sort);
     const moves = computeMovements(currentRows, previousRows, before.hasPrevious);
-    const count = state.tournaments.filter(t => seasonKey(t.date) === key).length;
     document.getElementById('q-meta').textContent =
-      `${count} tournaments · ${currentRows.length} players`;
-    body.innerHTML = renderLeaderboard(currentRows, sort, moves, state.associatedName);
+      `${inSeason.length} tournaments · ${currentRows.length} players`;
+    body.innerHTML = renderLeaderboard(currentRows, sort, moves, state.associatedName, { variant });
     hidePopover();
   }
 
