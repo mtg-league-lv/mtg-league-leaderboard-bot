@@ -90,17 +90,35 @@ class FakeStore:
         self.saved = (ratings, history)
 
 
-def test_run_recomputes_from_all_rows_and_saves():
+def test_season_start_excludes_earlier_matches():
+    rows = [
+        {"tournament_id": 1, "round": 1, "pairing": 1, "player_key": "a", "game_wins": 2,
+         "opponent_key": "b", "opponent_game_wins": 0, "event_date": "2026-11-30"},
+        {"tournament_id": 2, "round": 1, "pairing": 1, "player_key": "a", "game_wins": 2,
+         "opponent_key": "b", "opponent_game_wins": 0, "event_date": "2026-12-01"},
+    ]
+    from datetime import date
+
+    matches = matches_from_rows(rows, season_start=date(2026, 12, 1))
+    assert [m.tournament_id for m in matches] == [2]
+
+
+def test_run_seeds_everyone_at_500_and_only_counts_this_season():
+    # Pre-season matches are ignored, but every player still resets to 500.
     rows = [
         {"tournament_id": 1, "round": 1, "pairing": 1, "player_key": "a", "game_wins": 2,
          "opponent_key": "b", "opponent_game_wins": 1, "event_date": "2026-08-01"},
         {"tournament_id": 1, "round": 1, "pairing": 1, "player_key": "b", "game_wins": 1,
          "opponent_key": "a", "opponent_game_wins": 2, "event_date": "2026-08-01"},
-        {"tournament_id": 1, "round": 1, "pairing": 2, "player_key": "c", "game_wins": None,
-         "opponent_key": None, "opponent_game_wins": None, "event_date": "2026-08-01"},
+        {"tournament_id": 2, "round": 1, "pairing": 1, "player_key": "a", "game_wins": 2,
+         "opponent_key": "c", "opponent_game_wins": 1, "event_date": "2026-12-01"},
+        {"tournament_id": 2, "round": 1, "pairing": 1, "player_key": "c", "game_wins": 1,
+         "opponent_key": "a", "opponent_game_wins": 2, "event_date": "2026-12-01"},
     ]
     store = FakeStore(rows)
-    assert rating.run(store) == 3
+    assert rating.run(store) == 3  # a, b, c all seeded
     ratings, history = store.saved
+    # Only the 2026-12-01 match counts: a beats c 2-1 from 500 -> 575; b untouched.
     assert ratings == {"a": 575, "b": 500, "c": 500}
     assert len(history) == 2
+    assert {h.tournament_id for h in history} == {2}
