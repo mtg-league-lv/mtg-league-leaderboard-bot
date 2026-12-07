@@ -90,6 +90,29 @@ test('sortLeaderboard orders by a column and direction, name as tiebreak', () =>
   assert.deepEqual(byPointsDesc, ['Ann', 'Bob', 'Cy']); // Bob before Cy by name
 });
 
+test('sortLeaderboard sorts by elo desc, breaking ties by pts/event then name', () => {
+  const rows = [
+    { name: 'Ann', points: 9, events: 3, elo: 650 }, // ppe 3.0
+    { name: 'Bob', points: 8, events: 2, elo: 650 }, // ppe 4.0
+    { name: 'Cy',  points: 6, events: 2, elo: 575 },
+  ];
+  assert.deepEqual(
+    sortLeaderboard(rows, { col: 'elo', dir: 'desc' }).map(r => r.name),
+    ['Bob', 'Ann', 'Cy'], // 650s first, Bob ahead by ppe; then Cy
+  );
+});
+
+test('sortLeaderboard sinks null eloScores to the bottom on a desc sort', () => {
+  const rows = [
+    { name: 'Ann', points: 3, events: 1, elo: null },
+    { name: 'Bob', points: 3, events: 1, elo: 500 },
+  ];
+  assert.deepEqual(
+    sortLeaderboard(rows, { col: 'elo', dir: 'desc' }).map(r => r.name),
+    ['Bob', 'Ann'],
+  );
+});
+
 test('sortLeaderboard does not mutate the input array', () => {
   const rows = [{ name: 'Ann', points: 3, events: 3 }, { name: 'Bob', points: 9, events: 3 }];
   sortLeaderboard(rows, { col: 'points', dir: 'desc' });

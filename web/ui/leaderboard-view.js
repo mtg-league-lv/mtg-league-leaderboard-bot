@@ -13,14 +13,22 @@ const SORT_VALUE = {
   events: row => row.events,
   points: row => row.points,
   ppe: row => (row.events ? row.points / row.events : 0),
+  elo: row => (row.elo ?? -Infinity),
 };
 
 export function sortLeaderboard(rows, { col, dir }) {
   const value = SORT_VALUE[col] || SORT_VALUE.points;
   const sign = dir === 'asc' ? 1 : -1;
-  return [...rows].sort(
-    (a, b) => sign * (value(a) - value(b)) || a.name.localeCompare(b.name),
-  );
+  return [...rows].sort((a, b) => {
+    const primary = sign * (value(a) - value(b));
+    if (primary) return primary;
+    // Default elo ordering is "eloScore then Pts/Event".
+    if (col === 'elo') {
+      const tie = sign * (SORT_VALUE.ppe(a) - SORT_VALUE.ppe(b));
+      if (tie) return tie;
+    }
+    return a.name.localeCompare(b.name);
+  });
 }
 
 function perEvent(row) {
