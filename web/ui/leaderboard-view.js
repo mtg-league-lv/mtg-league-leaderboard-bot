@@ -84,15 +84,25 @@ function sortHead(col, label, short, sort) {
   );
 }
 
-export function renderLeaderboard(rows, sort = { col: 'points', dir: 'desc' }, moves = new Map(), highlightName = null) {
+export function renderLeaderboard(
+  rows,
+  sort = { col: 'points', dir: 'desc' },
+  moves = new Map(),
+  highlightName = null,
+  { variant = 'points' } = {},
+) {
   if (rows.length === 0) {
     return '<div class="empty">No results for this season.</div>';
   }
+  const elo = variant === 'elo';
   const medal = ['#BA7517', '#888780', '#993C1D'];
+  const metricHead = elo
+    ? sortHead('elo', 'eloScore', 'Elo', sort)
+    : sortHead('points', 'Points', 'Pts', sort);
   const head =
     '<div class="row head"><div>#</div><div>Player</div>' +
     sortHead('events', 'Events', 'Ev', sort) +
-    sortHead('points', 'Points', 'Pts', sort) +
+    metricHead +
     sortHead('ppe', 'Pts/Event', 'P/E', sort) +
     '<div class="num" title="Change">±</div>' +
     '</div>';
@@ -101,13 +111,22 @@ export function renderLeaderboard(rows, sort = { col: 'points', dir: 'desc' }, m
       const rank = index + 1;
       const color = medal[index] || 'var(--muted)';
       const rowClass = row.name === highlightName ? 'row me' : 'row';
+      // The "?" opens the points breakdown. On the elo board there is no Points
+      // column, so it rides on the Pts/Event cell instead.
+      const why = `<button class="why" data-index="${index}" aria-label="Points breakdown for ${row.name}">?</button>`;
+      const metricCell = elo
+        ? `<div class="num strong">${row.elo ?? '–'}</div>`
+        : `<div class="num strong">${row.points}${why}</div>`;
+      const ppeCell = elo
+        ? `<div class="num">${perEvent(row)}${why}</div>`
+        : `<div class="num">${perEvent(row)}</div>`;
       return (
         `<div class="${rowClass}">` +
         `<div class="rank" style="color:${color}">${rank}</div>` +
         `<div class="player"><span class="avatar">${initials(row.name)}</span>${playerLink(row.name, 'pname')}</div>` +
         `<div class="num">${row.events}</div>` +
-        `<div class="num strong">${row.points}<button class="why" data-index="${index}" aria-label="Points breakdown for ${row.name}">?</button></div>` +
-        `<div class="num">${perEvent(row)}</div>` +
+        metricCell +
+        ppeCell +
         moveCell(moves.get(row.name)) +
         `</div>`
       );

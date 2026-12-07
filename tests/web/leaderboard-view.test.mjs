@@ -166,6 +166,32 @@ test('movement cells are blank when no movement data is supplied', () => {
   assert.match(html, /class="num move"><\/div>/);
 });
 
+const eloRows = [
+  { name: 'Ann', points: 27, events: 3, elo: 650, breakdown: [] },
+  { name: 'Bob', points: 9,  events: 3, elo: null, breakdown: [] },
+];
+
+test('elo variant shows an eloScore column instead of Points', () => {
+  const html = renderLeaderboard(eloRows, { col: 'elo', dir: 'desc' }, new Map(), null, { variant: 'elo' });
+  assert.match(html, /data-sort="elo"/);
+  assert.match(html, /eloScore/);
+  assert.ok(!html.includes('data-sort="points"'));
+  assert.match(html, /Pts\/Event/);
+  assert.match(html, />650</);        // rating shown
+  assert.match(html, />–</);          // null rating as en dash
+});
+
+test('elo variant keeps one breakdown button per row, on the pts/event cell', () => {
+  const html = renderLeaderboard(eloRows, { col: 'elo', dir: 'desc' }, new Map(), null, { variant: 'elo' });
+  assert.equal((html.match(/class="why"/g) || []).length, 2);
+});
+
+test('points variant is unchanged when no options are passed', () => {
+  const html = renderLeaderboard([{ name: 'Ann', points: 9, events: 2, breakdown: [] }]);
+  assert.match(html, /data-sort="points"/);
+  assert.ok(!html.includes('data-sort="elo"'));
+});
+
 test('eloBefore subtracts the latest-day changes from the current rating', () => {
   const history = [
     { date: '2026-12-07', change: 75 },
