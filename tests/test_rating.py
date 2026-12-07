@@ -79,12 +79,21 @@ def test_matches_from_rows_dedupes_pairings_skips_byes_and_orders_by_date():
 
 
 class FakeStore:
-    def __init__(self, rows):
+    def __init__(self, rows, league_keys=None):
         self.rows = rows
         self.saved = None
+        # Default: everyone is a league member (no cross-league exclusion).
+        self.league_keys = (
+            {r["player_key"] for r in rows} | {r["opponent_key"] for r in rows if r.get("opponent_key")}
+            if league_keys is None
+            else league_keys
+        )
 
     def fetch_all_round_results(self):
         return self.rows
+
+    def fetch_league_keys(self):
+        return self.league_keys
 
     def save_ratings(self, ratings, history):
         self.saved = (ratings, history)
@@ -101,6 +110,42 @@ def test_season_start_excludes_earlier_matches():
 
     matches = matches_from_rows(rows, season_start=date(2026, 12, 1))
     assert [m.tournament_id for m in matches] == [2]
+
+
+def test_matches_from_rows_excludes_league_vs_non_league_pairings():
+    rows = [
+        # league vs league -> rated
+        {"tournament_id": 1, "round": 1, "pairing": 1, "player_key": "a", "game_wins": 2,
+         "opponent_key": "b", "opponent_game_wins": 0, "event_date": "2026-12-07"},
+        # league vs non-league -> dropped
+        {"tournament_id": 1, "round": 1, "pairing": 2, "player_key": "a", "game_wins": 0,
+         "opponent_key": "x", "opponent_game_wins": 2, "event_date": "2026-12-07"},
+        # non-league vs non-league -> dropped
+        {"tournament_id": 1, "round": 1, "pairing": 3, "player_key": "x", "game_wins": 2,
+         "opponent_key": "y", "opponent_game_wins": 1, "event_date": "2026-12-07"},
+    ]
+    matches = matches_from_rows(rows, league_keys={"a", "b"})
+    assert [(m.player_key, m.opponent_key) for m in matches] == [("a", "b")]
+
+
+def test_run_ignores_cross_league_rounds_but_still_seeds_everyone():
+    rows = [
+        {"tournament_id": 2, "round": 1, "pairing": 1, "player_key": "a", "game_wins": 2,
+         "opponent_key": "b", "opponent_game_wins": 0, "event_date": "2026-12-07"},
+        {"tournament_id": 2, "round": 1, "pairing": 1, "player_key": "b", "game_wins": 0,
+         "opponent_key": "a", "opponent_game_wins": 2, "event_date": "2026-12-07"},
+        # a also beat non-league x 2-0: must NOT change a's rating.
+        {"tournament_id": 2, "round": 2, "pairing": 1, "player_key": "a", "game_wins": 2,
+         "opponent_key": "x", "opponent_game_wins": 0, "event_date": "2026-12-07"},
+        {"tournament_id": 2, "round": 2, "pairing": 1, "player_key": "x", "game_wins": 0,
+         "opponent_key": "a", "opponent_game_wins": 2, "event_date": "2026-12-07"},
+    ]
+    store = FakeStore(rows, league_keys={"a", "b"})
+    assert rating.run(store) == 3  # a, b, x all seeded at 500
+    ratings, history = store.saved
+    # Only a-vs-b counts: a 500->575, b 500->475; x stays 500.
+    assert ratings == {"a": 575, "b": 475, "x": 500}
+    assert {h.player_key for h in history} == {"a", "b"}
 
 
 def test_run_seeds_everyone_at_500_and_only_counts_this_season():
