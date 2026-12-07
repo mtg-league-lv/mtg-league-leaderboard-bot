@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from datetime import date
 
 log = logging.getLogger(__name__)
 
@@ -22,6 +23,11 @@ GAME_WIN_POINTS = 25
 MATCH_BONUS = 25
 MIN_MULTIPLIER_PCT = 100  # 1.0
 MAX_MULTIPLIER_PCT = 200  # 2.0
+
+# Ratings are a fresh season starting on this date: every player begins at 500
+# and only matches on or after it count. Matches before it are left out of the
+# replay, so the ladder resets here instead of carrying the whole history.
+RATING_SEASON_START = date(2026, 12, 1)
 
 
 @dataclass(frozen=True)
@@ -109,12 +115,20 @@ def compute_ratings(
     return ratings, history
 
 
-def matches_from_rows(rows: list[dict]) -> list[Match]:
+def _on_or_after(event_date, season_start: date) -> bool:
+    if isinstance(event_date, str):
+        event_date = date.fromisoformat(event_date)
+    return event_date >= season_start
+
+
+def matches_from_rows(rows: list[dict], season_start: date | None = None) -> list[Match]:
     """Build chronological matches from ``round_results`` rows.
 
     Each pairing is stored once per player; keep one row per pairing. Byes and
     rows without game scores (legacy standings imports) are not rated. Rows need
-    ``event_date`` (flattened from the tournament) for ordering.
+    ``event_date`` (flattened from the tournament) for ordering. When
+    ``season_start`` is given, matches dated before it are left out so the
+    ratings replay only covers the current season.
     """
     seen: set[tuple] = set()
     matches: list[tuple] = []
@@ -122,6 +136,8 @@ def matches_from_rows(rows: list[dict]) -> list[Match]:
         if r.get("opponent_key") is None or r.get("game_wins") is None:
             continue
         if r.get("opponent_game_wins") is None:
+            continue
+        if season_start is not None and not _on_or_after(r["event_date"], season_start):
             continue
         key = (r["tournament_id"], r["round"], r["pairing"])
         if key in seen:
@@ -145,12 +161,15 @@ def run(store) -> int:
     """Recalculate every player's eloScore from all recorded tournaments.
 
     A full replay (not an increment) so the result is the same however often it
-    runs, and manual data fixes in Supabase are picked up. Returns the number of
-    rated players.
+    runs, and manual data fixes in Supabase are picked up. Every known player is
+    seeded at 500, but only matches from ``RATING_SEASON_START`` onward move the
+    ratings, so the ladder is a fresh season rather than the full history.
+    Returns the number of rated players.
     """
     rows = store.fetch_all_round_results()
     ratings, history = compute_ratings(
-        matches_from_rows(rows), players={r["player_key"] for r in rows}
+        matches_from_rows(rows, RATING_SEASON_START),
+        players={r["player_key"] for r in rows},
     )
     store.save_ratings(ratings, history)
     log.info("Ratings recalculated: %d players, %d rating changes", len(ratings), len(history))
