@@ -121,14 +121,21 @@ def _on_or_after(event_date, season_start: date) -> bool:
     return event_date >= season_start
 
 
-def matches_from_rows(rows: list[dict], season_start: date | None = None) -> list[Match]:
+def matches_from_rows(
+    rows: list[dict],
+    season_start: date | None = None,
+    league_keys: set[str] | None = None,
+) -> list[Match]:
     """Build chronological matches from ``round_results`` rows.
 
     Each pairing is stored once per player; keep one row per pairing. Byes and
     rows without game scores (legacy standings imports) are not rated. Rows need
     ``event_date`` (flattened from the tournament) for ordering. When
     ``season_start`` is given, matches dated before it are left out so the
-    ratings replay only covers the current season.
+    ratings replay only covers the current season. When ``league_keys`` is given,
+    a pairing is rated only if both players are league members, so matches where
+    a league player faces a non-league player (or two non-league players face
+    each other) are left out of the ladder entirely.
     """
     seen: set[tuple] = set()
     matches: list[tuple] = []
@@ -138,6 +145,10 @@ def matches_from_rows(rows: list[dict], season_start: date | None = None) -> lis
         if r.get("opponent_game_wins") is None:
             continue
         if season_start is not None and not _on_or_after(r["event_date"], season_start):
+            continue
+        if league_keys is not None and (
+            r["player_key"] not in league_keys or r["opponent_key"] not in league_keys
+        ):
             continue
         key = (r["tournament_id"], r["round"], r["pairing"])
         if key in seen:
@@ -163,12 +174,15 @@ def run(store) -> int:
     A full replay (not an increment) so the result is the same however often it
     runs, and manual data fixes in Supabase are picked up. Every known player is
     seeded at 500, but only matches from ``RATING_SEASON_START`` onward move the
-    ratings, so the ladder is a fresh season rather than the full history.
+    ratings, so the ladder is a fresh season rather than the full history. Only
+    matches between two league players count: a round where a league player is
+    paired against a non-league player does not change either rating.
     Returns the number of rated players.
     """
     rows = store.fetch_all_round_results()
+    league_keys = store.fetch_league_keys()
     ratings, history = compute_ratings(
-        matches_from_rows(rows, RATING_SEASON_START),
+        matches_from_rows(rows, RATING_SEASON_START, league_keys),
         players={r["player_key"] for r in rows},
     )
     store.save_ratings(ratings, history)
