@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { renderLeaderboard, renderBreakdown, sortLeaderboard, computeMovements } from '../../web/ui/leaderboard-view.js';
+import { renderLeaderboard, renderBreakdown, sortLeaderboard, computeMovements, eloBefore } from '../../web/ui/leaderboard-view.js';
 
 test('renders ranked rows with names, initials, and preserves order', () => {
   const html = renderLeaderboard([
@@ -90,6 +90,29 @@ test('sortLeaderboard orders by a column and direction, name as tiebreak', () =>
   assert.deepEqual(byPointsDesc, ['Ann', 'Bob', 'Cy']); // Bob before Cy by name
 });
 
+test('sortLeaderboard sorts by elo desc, breaking ties by pts/event then name', () => {
+  const rows = [
+    { name: 'Ann', points: 9, events: 3, elo: 650 }, // ppe 3.0
+    { name: 'Bob', points: 8, events: 2, elo: 650 }, // ppe 4.0
+    { name: 'Cy',  points: 6, events: 2, elo: 575 },
+  ];
+  assert.deepEqual(
+    sortLeaderboard(rows, { col: 'elo', dir: 'desc' }).map(r => r.name),
+    ['Bob', 'Ann', 'Cy'], // 650s first, Bob ahead by ppe; then Cy
+  );
+});
+
+test('sortLeaderboard sinks null eloScores to the bottom on a desc sort', () => {
+  const rows = [
+    { name: 'Ann', points: 3, events: 1, elo: null },
+    { name: 'Bob', points: 3, events: 1, elo: 500 },
+  ];
+  assert.deepEqual(
+    sortLeaderboard(rows, { col: 'elo', dir: 'desc' }).map(r => r.name),
+    ['Bob', 'Ann'],
+  );
+});
+
 test('sortLeaderboard does not mutate the input array', () => {
   const rows = [{ name: 'Ann', points: 3, events: 3 }, { name: 'Bob', points: 9, events: 3 }];
   sortLeaderboard(rows, { col: 'points', dir: 'desc' });
@@ -141,6 +164,50 @@ test('movement cells are blank when no movement data is supplied', () => {
   assert.ok(!html.includes('move down'));
   assert.ok(!html.includes('NEW'));
   assert.match(html, /class="num move"><\/div>/);
+});
+
+const eloRows = [
+  { name: 'Ann', points: 27, events: 3, elo: 650, breakdown: [] },
+  { name: 'Bob', points: 9,  events: 3, elo: null, breakdown: [] },
+];
+
+test('elo variant shows an eloScore column instead of Points', () => {
+  const html = renderLeaderboard(eloRows, { col: 'elo', dir: 'desc' }, new Map(), null, { variant: 'elo' });
+  assert.match(html, /data-sort="elo"/);
+  assert.match(html, /eloScore/);
+  assert.ok(!html.includes('data-sort="points"'));
+  assert.match(html, /Pts\/Event/);
+  assert.match(html, />650</);        // rating shown
+  assert.match(html, />–</);          // null rating as en dash
+});
+
+test('elo variant keeps one breakdown button per row, on the pts/event cell', () => {
+  const html = renderLeaderboard(eloRows, { col: 'elo', dir: 'desc' }, new Map(), null, { variant: 'elo' });
+  assert.equal((html.match(/class="why"/g) || []).length, 2);
+});
+
+test('points variant is unchanged when no options are passed', () => {
+  const html = renderLeaderboard([{ name: 'Ann', points: 9, events: 2, breakdown: [] }]);
+  assert.match(html, /data-sort="points"/);
+  assert.ok(!html.includes('data-sort="elo"'));
+});
+
+test('eloBefore subtracts the latest-day changes from the current rating', () => {
+  const history = [
+    { date: '2026-12-07', change: 75 },
+    { date: '2026-12-07', change: -25 },
+    { date: '2026-11-30', change: 50 },
+  ];
+  assert.equal(eloBefore(650, history, '2026-12-07'), 600); // 650 - (75 - 25)
+});
+
+test('eloBefore returns current rating when there are no latest-day changes', () => {
+  assert.equal(eloBefore(500, [{ date: '2026-11-30', change: 25 }], '2026-12-07'), 500);
+  assert.equal(eloBefore(500, undefined, '2026-12-07'), 500);
+});
+
+test('eloBefore is null when the current rating is null', () => {
+  assert.equal(eloBefore(null, [], '2026-12-07'), null);
 });
 
 test('renderBreakdown lists tournaments, items, subtotals and total', () => {

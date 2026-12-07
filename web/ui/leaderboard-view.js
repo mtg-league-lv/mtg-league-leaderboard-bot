@@ -13,18 +13,38 @@ const SORT_VALUE = {
   events: row => row.events,
   points: row => row.points,
   ppe: row => (row.events ? row.points / row.events : 0),
+  elo: row => (row.elo ?? -Infinity),
 };
 
 export function sortLeaderboard(rows, { col, dir }) {
   const value = SORT_VALUE[col] || SORT_VALUE.points;
   const sign = dir === 'asc' ? 1 : -1;
-  return [...rows].sort(
-    (a, b) => sign * (value(a) - value(b)) || a.name.localeCompare(b.name),
-  );
+  return [...rows].sort((a, b) => {
+    const primary = sign * (value(a) - value(b));
+    if (primary) return primary;
+    // Default elo ordering is "eloScore then Pts/Event".
+    if (col === 'elo') {
+      const tie = sign * (SORT_VALUE.ppe(a) - SORT_VALUE.ppe(b));
+      if (tie) return tie;
+    }
+    return a.name.localeCompare(b.name);
+  });
 }
 
 function perEvent(row) {
   return (row.events ? row.points / row.events : 0).toFixed(1);
+}
+
+// The eloScore a player had before the season's latest tournament: their
+// current rating minus the rating changes dated on that latest day. Used to
+// order the "before" board for the movement (±) arrows. `historyEntries` is a
+// player's rating-history array ({ date, change, ... }) or undefined.
+export function eloBefore(currentElo, historyEntries, latestDate) {
+  if (currentElo == null) return null;
+  const delta = (historyEntries || [])
+    .filter(e => e.date === latestDate)
+    .reduce((sum, e) => sum + e.change, 0);
+  return currentElo - delta;
 }
 
 // Position change of each current row versus the previous (pre-latest-tournament)
@@ -64,15 +84,25 @@ function sortHead(col, label, short, sort) {
   );
 }
 
-export function renderLeaderboard(rows, sort = { col: 'points', dir: 'desc' }, moves = new Map(), highlightName = null) {
+export function renderLeaderboard(
+  rows,
+  sort = { col: 'points', dir: 'desc' },
+  moves = new Map(),
+  highlightName = null,
+  { variant = 'points' } = {},
+) {
   if (rows.length === 0) {
     return '<div class="empty">No results for this season.</div>';
   }
+  const elo = variant === 'elo';
   const medal = ['#BA7517', '#888780', '#993C1D'];
+  const metricHead = elo
+    ? sortHead('elo', 'eloScore', 'Elo', sort)
+    : sortHead('points', 'Points', 'Pts', sort);
   const head =
     '<div class="row head"><div>#</div><div>Player</div>' +
     sortHead('events', 'Events', 'Ev', sort) +
-    sortHead('points', 'Points', 'Pts', sort) +
+    metricHead +
     sortHead('ppe', 'Pts/Event', 'P/E', sort) +
     '<div class="num" title="Change">±</div>' +
     '</div>';
@@ -81,13 +111,22 @@ export function renderLeaderboard(rows, sort = { col: 'points', dir: 'desc' }, m
       const rank = index + 1;
       const color = medal[index] || 'var(--muted)';
       const rowClass = row.name === highlightName ? 'row me' : 'row';
+      // The "?" opens the points breakdown. On the elo board there is no Points
+      // column, so it rides on the Pts/Event cell instead.
+      const why = `<button class="why" data-index="${index}" aria-label="Points breakdown for ${row.name}">?</button>`;
+      const metricCell = elo
+        ? `<div class="num strong">${row.elo ?? '–'}</div>`
+        : `<div class="num strong">${row.points}${why}</div>`;
+      const ppeCell = elo
+        ? `<div class="num">${perEvent(row)}${why}</div>`
+        : `<div class="num">${perEvent(row)}</div>`;
       return (
         `<div class="${rowClass}">` +
         `<div class="rank" style="color:${color}">${rank}</div>` +
         `<div class="player"><span class="avatar">${initials(row.name)}</span>${playerLink(row.name, 'pname')}</div>` +
         `<div class="num">${row.events}</div>` +
-        `<div class="num strong">${row.points}<button class="why" data-index="${index}" aria-label="Points breakdown for ${row.name}">?</button></div>` +
-        `<div class="num">${perEvent(row)}</div>` +
+        metricCell +
+        ppeCell +
         moveCell(moves.get(row.name)) +
         `</div>`
       );
