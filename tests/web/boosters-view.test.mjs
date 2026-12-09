@@ -98,6 +98,30 @@ test('read-only with an empty ledger says so', () => {
   assert.ok(html.includes('No transactions yet.'));
 });
 
+test('own profile: Monday slider below the history toggle, default 1', () => {
+  const html = renderBoosters([]);
+  const toggle = html.indexOf('id="booster-history-toggle"');
+  const slider = html.indexOf('id="monday-boosters"');
+  assert.ok(slider > toggle, 'slider rendered after the Transaction history button');
+  assert.ok(html.includes('How many boosters do you open each Monday?'));
+  assert.match(html, /type="range"[^>]*min="0"[^>]*max="2"/);
+  assert.match(html, /id="monday-boosters"[^>]*value="1"/);
+  assert.match(html, /id="monday-boosters-value"[^>]*>1<\/output>/);
+});
+
+test('own profile: slider reflects the saved value, clamped to 0–2', () => {
+  assert.match(renderBoosters([], { mondayBoosters: 0 }), /id="monday-boosters"[^>]*value="0"/);
+  assert.match(renderBoosters([], { mondayBoosters: 2 }), /id="monday-boosters"[^>]*value="2"/);
+  // Out of range falls back through the clamp.
+  assert.match(renderBoosters([], { mondayBoosters: 9 }), /id="monday-boosters"[^>]*value="2"/);
+});
+
+test('read-only profile: no Monday slider', () => {
+  const html = renderBoosters([{ delta: 1, kind: 'attendance', created_at: '1' }], { readOnly: true });
+  assert.ok(!html.includes('monday-boosters'));
+  assert.ok(!html.includes('How many boosters do you open each Monday?'));
+});
+
 test('status placeholder keeps the section but offers no controls', () => {
   const html = renderBoostersStatus('Loading boosters…');
   assert.ok(html.startsWith('<section class="boosters">'));

@@ -1,4 +1,5 @@
 import { affordability, balanceOf, PRODUCTS } from '../lib/boosters.js';
+import { clampMondayBoosters, MONDAY_BOOSTERS_DEFAULT } from '../lib/monday-boosters.js';
 
 const BALANCE_ICON = 'icons/boosters/booster.png';
 
@@ -47,6 +48,17 @@ function tileHtml(p) {
 const HISTORY_TOGGLE =
   '<button type="button" id="booster-history-toggle" class="booster-history-toggle">Transaction history</button>';
 
+// Own-profile setting: how many boosters the player opens each Monday (0–2).
+function mondaySlider(value) {
+  const v = clampMondayBoosters(value);
+  return '<div class="monday-boosters">' +
+    '<label for="monday-boosters" class="monday-boosters-label">How many boosters do you open each Monday?</label>' +
+    '<div class="monday-boosters-control">' +
+    `<input type="range" id="monday-boosters" class="monday-boosters-slider" min="0" max="2" step="1" value="${v}" aria-describedby="monday-boosters-value" />` +
+    `<output for="monday-boosters" id="monday-boosters-value" class="monday-boosters-value">${v}</output>` +
+    '</div></div>';
+}
+
 function section(inner) {
   return `<section class="boosters">${inner}</section>`;
 }
@@ -58,7 +70,7 @@ export function renderBoostersStatus(message) {
 
 // Booster section. `transactions` is ordered newest-first (rendered as given).
 // `readOnly` is another player's section: balance and history, no spend or add.
-export function renderBoosters(transactions, { readOnly = false } = {}) {
+export function renderBoosters(transactions, { readOnly = false, mondayBoosters = MONDAY_BOOSTERS_DEFAULT } = {}) {
   const balance = balanceOf(transactions);
   const rows = transactions.map(t =>
     `<li class="booster-row"><span class="booster-row-date">${esc(rowDate(t))}</span>` +
@@ -68,11 +80,13 @@ export function renderBoosters(transactions, { readOnly = false } = {}) {
     `<div class="booster-products">${affordability(balance).map(tileHtml).join('')}</div>` +
     '<button type="button" id="booster-add" class="booster-add">Add League Booster</button>';
   const empty = readOnly && !rows ? '<li class="booster-row">No transactions yet.</li>' : '';
+  const slider = readOnly ? '' : mondaySlider(mondayBoosters);
   return section(
     `<div class="booster-balance" title="League Boosters"><img src="${BALANCE_ICON}" alt="League Boosters" /><span class="booster-balance-num">${balance}</span><span class="booster-balance-unit">LB</span></div>` +
     controls +
     HISTORY_TOGGLE +
-    `<ul id="booster-history" class="booster-history" hidden>${rows}${empty}</ul>`);
+    `<ul id="booster-history" class="booster-history" hidden>${rows}${empty}</ul>` +
+    slider);
 }
 
 export function renderBuyConfirm(product) {

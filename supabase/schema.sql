@@ -78,15 +78,21 @@ create table if not exists profiles (
 -- Free-text personal notes, editable by the owner only.
 alter table profiles add column if not exists notes text;
 
+-- "How many boosters do you open each Monday?" — an integer 0–2, default 1.
+alter table profiles add column if not exists monday_boosters int not null default 1;
+alter table profiles drop constraint if exists profiles_monday_boosters_range;
+alter table profiles add constraint profiles_monday_boosters_range
+  check (monday_boosters between 0 and 2);
+
 alter table profiles enable row level security;
 drop policy if exists "own profile read" on profiles;
 create policy "own profile read" on profiles
   for select to authenticated using (auth.uid() = id);
 
--- Owners may update ONLY their own notes. Column-restricted so player_key stays
--- admin-only (no self-linking); service_role is unaffected.
+-- Owners may update ONLY their own notes and monday_boosters. Column-restricted
+-- so player_key stays admin-only (no self-linking); service_role is unaffected.
 revoke update on profiles from authenticated;
-grant update (notes) on profiles to authenticated;
+grant update (notes, monday_boosters) on profiles to authenticated;
 drop policy if exists "own profile update notes" on profiles;
 create policy "own profile update notes" on profiles
   for update to authenticated using (auth.uid() = id) with check (auth.uid() = id);

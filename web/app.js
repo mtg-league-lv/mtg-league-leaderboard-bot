@@ -21,12 +21,14 @@ import { PWA_TOAST_SEEN_KEY, mobilePlatform, shouldShowPwaToast, renderPwaToast 
 import { renderBoosters, renderBoostersStatus, renderBuyConfirm, renderTopUpForm } from './ui/boosters-view.js';
 import { loadBoosterTransactions, loadPlayerBoosterHistory } from './lib/booster-data.js';
 import { addBoosters, buyProduct } from './lib/booster-actions.js';
+import { MONDAY_BOOSTERS_DEFAULT, clampMondayBoosters, loadMondayBoosters, saveMondayBoosters } from './lib/monday-boosters.js';
 import { PRODUCTS, boosterTarget } from './lib/boosters.js';
 
 const state = {
   tournaments: [], achievements: new Map(), ratings: new Map(), ratingHistory: new Map(), players: [], user: null, associatedName: null,
   notes: '', renderLeaderboard: null, showAccount: null, renderTournamentView: null,
   boosters: [], playerKey: null, playerKeys: new Map(), refreshProfile: null,
+  mondayBoosters: MONDAY_BOOSTERS_DEFAULT,
 };
 
 const client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -38,6 +40,8 @@ async function refreshViewer() {
   state.playerKey = key;
   state.associatedName = associatedName(key ? { player_key: key } : null, state.players);
   state.boosters = (state.user && state.associatedName) ? await loadBoosterTransactions(client) : [];
+  state.mondayBoosters = (state.user && state.associatedName)
+    ? await loadMondayBoosters(client) : MONDAY_BOOSTERS_DEFAULT;
   state.notes = state.user ? await loadNotes(client) : '';
   document.getElementById('auth-control').innerHTML = renderAuthControl(state.user);
 }
@@ -147,7 +151,7 @@ function setupTabs() {
   }
   function boostersFor(name) {
     const { mode } = boosterTarget(name, state);
-    if (mode === 'own') return renderBoosters(state.boosters);
+    if (mode === 'own') return renderBoosters(state.boosters, { mondayBoosters: state.mondayBoosters });
     if (mode === 'none' || !viewed) return '';
     if (viewed.failed) return renderBoostersStatus("Couldn't load boosters.");
     if (!viewed.rows) return renderBoostersStatus('Loading boosters…');
@@ -203,7 +207,7 @@ function setupTabs() {
       achievements: state.achievements.get(name) ?? [],
       rating: state.ratings.get(name) ?? null,
       ratingHistory: state.ratingHistory.get(name) ?? [],
-      boostersHtml: renderBoosters(state.boosters),
+      boostersHtml: renderBoosters(state.boosters, { mondayBoosters: state.mondayBoosters }),
       notes: state.notes,
     };
   }
@@ -320,6 +324,28 @@ function setupTabs() {
       if (event.target.closest('#booster-history-toggle')) {
         const history = view.querySelector('#booster-history');
         if (history) history.hidden = !history.hidden;
+      }
+    });
+    // Live number while dragging the "boosters each Monday" slider.
+    view.addEventListener('input', event => {
+      if (event.target.id !== 'monday-boosters') return;
+      const out = view.querySelector('#monday-boosters-value');
+      if (out) out.textContent = String(clampMondayBoosters(event.target.value));
+    });
+    // Persist on release; revert the control if the write fails.
+    view.addEventListener('change', async event => {
+      if (event.target.id !== 'monday-boosters') return;
+      const value = clampMondayBoosters(event.target.value);
+      const previous = state.mondayBoosters;
+      if (value === previous) return;
+      state.mondayBoosters = value;
+      try {
+        await saveMondayBoosters(client, state.user.id, value);
+      } catch {
+        state.mondayBoosters = previous;
+        event.target.value = String(previous);
+        const out = view.querySelector('#monday-boosters-value');
+        if (out) out.textContent = String(previous);
       }
     });
   }
