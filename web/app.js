@@ -4,7 +4,7 @@ import { renderLeaderboard, renderBreakdown, sortLeaderboard, computeMovements, 
 import { renderTournament } from './ui/tournament-view.js';
 import { renderRules } from './ui/rules.js';
 import { renderLeagueRules } from './ui/league-rules.js';
-import { renderProfile } from './ui/profile-view.js';
+import { renderDeckRenameForm, renderProfile } from './ui/profile-view.js';
 import { playerProfile, attendedDates } from './lib/player-stats.js';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
@@ -13,8 +13,8 @@ import { associatedName } from './lib/association.js';
 import { renderAuthControl } from './ui/auth-control.js';
 import { renderAccount } from './ui/account-view.js';
 import { currentUser, onUserChange, signInWithProvider, signOut, associatedPlayerKey } from './lib/auth.js';
-import { isWithinDays, normalizeColours } from './lib/deck.js';
-import { saveDeck } from './lib/deck-edit.js';
+import { cleanDeckName, isWithinDays, normalizeColours } from './lib/deck.js';
+import { renameDeck, saveDeck } from './lib/deck-edit.js';
 import { sanitizeNotes } from './lib/notes.js';
 import { loadNotes, saveNotes } from './lib/notes-data.js';
 import { PWA_TOAST_SEEN_KEY, mobilePlatform, shouldShowPwaToast, renderPwaToast } from './ui/pwa-toast.js';
@@ -92,6 +92,17 @@ function openBoosterModal(innerHtml, wire) {
   });
   document.body.appendChild(overlay);
   wire(overlay, close);
+}
+
+// Re-read tournaments and derived data after a write that changes them.
+async function reloadSiteData() {
+  const data = await loadSiteData(client);
+  state.tournaments = data.tournaments;
+  state.players = data.players;
+  state.playerKeys = data.playerKeys;
+  state.achievements = data.achievements;
+  state.ratings = data.ratings;
+  state.ratingHistory = data.ratingHistory;
 }
 
 const SUMMER_2026 = '2026-2';
@@ -182,7 +193,8 @@ function setupTabs() {
       name, playerProfile(tournaments, name), seasonsForPlayer(name), season,
       { achievements: state.achievements.get(name) ?? [], rating: state.ratings.get(name) ?? null,
         ratingHistory: state.ratingHistory.get(name) ?? [],
-        boostersHtml: boostersFor(name) },
+        boostersHtml: boostersFor(name),
+        editDecks: Boolean(state.user) && name === state.associatedName },
     );
   }
   function showProfile(name) {
@@ -234,6 +246,50 @@ function setupTabs() {
       const panel = view.querySelector('#rating-history');
       panel.hidden = !panel.hidden;
       btn.setAttribute('aria-expanded', String(!panel.hidden));
+    });
+  }
+  // Pen next to each of the viewer's own decks: rename it in a popup. The
+  // rename-deck Edge Function re-checks ownership and validates the name.
+  function openDeckRename(view, deck) {
+    openBoosterModal(renderDeckRenameForm(deck), (overlay, close) => {
+      const input = overlay.querySelector('#deck-rename-input');
+      const status = overlay.querySelector('#deck-rename-status');
+      const save = overlay.querySelector('#deck-rename-save');
+      const onKey = event => { if (event.key === 'Escape') done(); };
+      const done = () => { document.removeEventListener('keydown', onKey); close(); };
+      document.addEventListener('keydown', onKey);
+      overlay.addEventListener('click', event => { if (event.target === overlay) done(); });
+      overlay.querySelector('#deck-rename-cancel').addEventListener('click', done);
+      const submit = async () => {
+        const newName = cleanDeckName(input.value);
+        if (!newName) {
+          status.textContent = 'Enter a name up to 60 characters, without < or >.';
+          return;
+        }
+        status.textContent = 'Saving…';
+        save.disabled = true;
+        try {
+          await renameDeck(client, { oldName: deck, newName });
+          await reloadSiteData();
+          rerenderBoosterHost(view);
+          if (state.renderLeaderboard) state.renderLeaderboard();
+          if (state.renderTournamentView) state.renderTournamentView();
+          done();
+        } catch {
+          status.textContent = "Couldn't save. Try again.";
+          save.disabled = false;
+        }
+      };
+      save.addEventListener('click', submit);
+      input.addEventListener('keydown', event => { if (event.key === 'Enter') submit(); });
+      input.focus();
+      input.select();
+    });
+  }
+  for (const view of [profileView, accountView]) {
+    view.addEventListener('click', event => {
+      const pen = event.target.closest('.deck-edit');
+      if (pen && state.user && state.associatedName) openDeckRename(view, pen.dataset.deck);
     });
   }
   accountView.addEventListener('change', event => {
@@ -513,13 +569,7 @@ function setupTournaments() {
     saveBtn.disabled = true;
     try {
       await saveDeck(client, { tournamentId: tournament.id, deckName, deckColours: colours });
-      const data = await loadSiteData(client);
-      state.tournaments = data.tournaments;
-      state.players = data.players;
-      state.playerKeys = data.playerKeys;
-      state.achievements = data.achievements;
-    state.ratings = data.ratings;
-    state.ratingHistory = data.ratingHistory;
+      await reloadSiteData();
       render();
       if (state.renderLeaderboard) state.renderLeaderboard();
     } catch {

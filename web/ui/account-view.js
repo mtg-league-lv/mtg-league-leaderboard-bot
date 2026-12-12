@@ -36,7 +36,8 @@ export function renderAccount(user, linked) {
     ? '<div class="account-profile">' +
       renderProfile(linked.name, linked.profile, linked.seasons, linked.selectedSeason,
         { showBack: false, achievements: linked.achievements ?? [], rating: linked.rating ?? null,
-          ratingHistory: linked.ratingHistory ?? [], boostersHtml: linked.boostersHtml ?? '' }) +
+          ratingHistory: linked.ratingHistory ?? [], boostersHtml: linked.boostersHtml ?? '',
+          editDecks: true }) +
       renderPersonalNotes(linked.notes || '') +
       '</div>'
     : '<p class="profile-empty">Not linked yet — ask an admin to link your account to a player.</p>';

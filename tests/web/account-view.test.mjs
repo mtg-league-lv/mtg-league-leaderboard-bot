@@ -60,3 +60,15 @@ test('signed-in but not linked shows no Personal notes', () => {
   const html = renderAccount({ name: 'Ann Lee', email: 'ann@x.io', avatarUrl: null }, null);
   assert.ok(!html.includes('Personal notes'));
 });
+
+test('linked account shows rename pens on own decks', async () => {
+  const { renderAccount } = await import('../../web/ui/account-view.js');
+  const linkedProfile = {
+    tournaments: 1, record: { wins: 1, draws: 0, losses: 0 },
+    placements: { first: 1, second: 0, third: 0 }, colours: { top: [], pct: 0 },
+    decks: [{ deck: 'Mono Red', colours: 'R', tournaments: 1 }], rivals: [], friends: [],
+  };
+  const html = renderAccount({ name: 'Ann', email: 'a@b.c' },
+    { name: 'Ann', profile: linkedProfile, seasons: [], selectedSeason: 'all' });
+  assert.match(html, /class="deck-edit" data-deck="Mono Red"/);
+});

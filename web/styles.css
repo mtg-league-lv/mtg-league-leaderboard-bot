@@ -667,8 +667,27 @@ select {
   font: inherit;
   cursor: pointer;
 }
-.booster-modal #buy-confirm, .booster-modal #topup-confirm {
+.booster-modal #buy-confirm, .booster-modal #topup-confirm, .booster-modal #deck-rename-save {
   border-color: var(--accent-bg);
   background: var(--accent-bg);
   color: var(--accent-text);
 }
+
+/* Rename-deck pen on the viewer's own profile. */
+.deck-edit {
+  margin-left: 6px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  flex: none;
+}
+.deck-edit:hover, .deck-edit:focus-visible { border-color: var(--border); color: var(--accent-text); }
+.deck-rename-status { min-height: 18px; margin: -4px 0 8px; font-size: 12px; color: var(--muted); }
+.booster-modal #deck-rename-save:disabled { opacity: 0.6; cursor: default; }
