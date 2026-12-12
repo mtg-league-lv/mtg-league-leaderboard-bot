@@ -23,3 +23,17 @@ export function isWithinDays(eventDate, now, days) {
   deadline.setUTCDate(deadline.getUTCDate() + days);
   return now.getTime() < deadline.getTime();
 }
+
+// Longest deck name accepted (mirrors the rename-deck Edge Function).
+export const DECK_NAME_MAX = 60;
+
+// Deck name as the rename-deck Edge Function stores it: control characters and
+// runs of whitespace collapsed to one space, trimmed. Returns null when empty,
+// longer than DECK_NAME_MAX or containing < or >. The server re-validates.
+export function cleanDeckName(input) {
+  if (typeof input !== 'string') return null;
+  // eslint-disable-next-line no-control-regex
+  const name = input.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!name || name.length > DECK_NAME_MAX || /[<>]/.test(name)) return null;
+  return name;
+}

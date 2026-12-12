@@ -7,3 +7,13 @@ export async function saveDeck(client, { tournamentId, deckName, deckColours }) 
   if (error) throw error;
   return data; // { deck, deck_colours }
 }
+
+// Rename one of the signed-in player's decks everywhere it was played. The
+// rename-deck function checks the deck belongs to the caller.
+export async function renameDeck(client, { oldName, newName }) {
+  const { data, error } = await client.functions.invoke('rename-deck', {
+    body: { old_name: oldName, new_name: newName },
+  });
+  if (error) throw error;
+  return data; // { deck, rows }
+}

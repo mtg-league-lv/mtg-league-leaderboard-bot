@@ -137,3 +137,33 @@ test('rating history groups by tournament with net change and per-round rows', a
   assert.match(html, /2–1/);
   assert.ok(html.indexOf('Bob') < html.indexOf('Dan'), 'newest first');
 });
+
+test('no deck rename pen unless editDecks is set', () => {
+  assert.doesNotMatch(renderProfile('Ann', profile), /deck-edit/);
+});
+
+test('editDecks adds a pen after each deck carrying its stored name', () => {
+  const html = renderProfile('Ann', profile, [], 'all', { editDecks: true });
+  const pens = html.match(/class="deck-edit"/g) || [];
+  assert.equal(pens.length, 2);
+  assert.match(html, /data-deck="Azorius Flash"/);
+  assert.match(html, /aria-label="Rename deck Mono Red"/);
+  // pen comes after the deck name
+  assert.ok(html.indexOf('data-deck="Mono Red"') > html.indexOf('>Mono Red'));
+});
+
+test('deck names are escaped in the list and the pen attribute', () => {
+  const evil = { ...profile, decks: [{ deck: '"><img src=x>', colours: null, tournaments: 1 }] };
+  const html = renderProfile('Ann', evil, [], 'all', { editDecks: true });
+  assert.doesNotMatch(html, /<img src=x>/);
+  assert.match(html, /data-deck="&quot;&gt;&lt;img src=x&gt;"/);
+});
+
+test('renderDeckRenameForm prefills the displayed name and caps its length', async () => {
+  const { renderDeckRenameForm } = await import('../../web/ui/profile-view.js');
+  const html = renderDeckRenameForm('mono red');
+  assert.match(html, /id="deck-rename-input"[^>]*maxlength="60"/);
+  assert.match(html, /value="Mono Red"/);
+  assert.match(html, /id="deck-rename-save"/);
+  assert.match(html, /id="deck-rename-cancel"/);
+});

@@ -1,6 +1,7 @@
 import { playerLink } from './player-link.js';
 import { manaIcons } from './mana.js';
-import { titleCase } from '../lib/deck.js';
+import { titleCase, DECK_NAME_MAX } from '../lib/deck.js';
+import { escapeHtml } from '../lib/notes.js';
 
 function statList(items, render, emptyText) {
   if (items.length === 0) return `<div class="profile-empty">${emptyText}</div>`;
@@ -57,8 +58,31 @@ function seasonPicker(seasons = [], selected = 'all') {
   return `<select id="profile-season" class="profile-season" aria-label="Season">${options}</select>`;
 }
 
+// Pen button after a deck the viewer may rename (their own profile only).
+function deckEditButton(deck) {
+  const shown = escapeHtml(titleCase(deck));
+  return `<button type="button" class="deck-edit" data-deck="${escapeHtml(deck)}" ` +
+    `aria-label="Rename deck ${shown}" title="Rename deck">✎</button>`;
+}
+
+// Popup body for renaming a deck, prefilled with its current (displayed) name.
+export function renderDeckRenameForm(deck) {
+  return '<div class="booster-modal deck-rename" role="dialog" aria-modal="true" aria-labelledby="deck-rename-title">' +
+    '<p id="deck-rename-title"><strong>Rename deck</strong></p>' +
+    '<label>Deck name' +
+    `<input type="text" id="deck-rename-input" maxlength="${DECK_NAME_MAX}" ` +
+    `value="${escapeHtml(titleCase(deck))}" autocomplete="off" /></label>` +
+    '<div class="deck-rename-status" id="deck-rename-status" role="status"></div>' +
+    '<div class="modal-actions">' +
+    '<button type="button" id="deck-rename-cancel">Cancel</button>' +
+    '<button type="button" id="deck-rename-save">Save</button></div></div>';
+}
+
 export function renderProfile(name, profile, seasons = [], selectedSeason = 'all', options = {}) {
-  const { showBack = true, achievements = [], rating = null, ratingHistory = [], boostersHtml = '' } = options;
+  const {
+    showBack = true, achievements = [], rating = null, ratingHistory = [], boostersHtml = '',
+    editDecks = false,
+  } = options;
   const back = showBack ? '<a class="back-link" href="#">← Back</a>' : '';
   const header =
     `<div class="profile-header"><h1 class="profile-name">${name}</h1>` +
@@ -100,7 +124,9 @@ export function renderProfile(name, profile, seasons = [], selectedSeason = 'all
     '<h2 class="profile-section">Decks</h2>' +
     statList(
       profile.decks,
-      d => `<li class="profile-item"><span class="deck-info">${titleCase(d.deck)}${manaIcons(d.colours)}</span><span class="profile-num">${d.tournaments} ${d.tournaments === 1 ? 'tournament' : 'tournaments'}</span></li>`,
+      d => `<li class="profile-item"><span class="deck-info">${escapeHtml(titleCase(d.deck))}${manaIcons(d.colours)}` +
+        `${editDecks ? deckEditButton(d.deck) : ''}</span>` +
+        `<span class="profile-num">${d.tournaments} ${d.tournaments === 1 ? 'tournament' : 'tournaments'}</span></li>`,
       'No decks recorded yet.',
     );
 
