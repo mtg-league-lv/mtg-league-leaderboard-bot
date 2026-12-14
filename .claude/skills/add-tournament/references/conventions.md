@@ -28,9 +28,9 @@ invent one.** Derivation (for recognising/той matching, not for minting new o
 Firstname + space + lowercased last initial, **diacritics preserved**, all
 lowercased. `display_name` is `Firstname LastInitial` (both capitalised).
 
-- `Mārtiņš Arbidāns` → `mārtiņš a` / `Mārtiņš A`
-- Disambiguation matters: `Mārtiņš Arbidāns` = `mārtiņš a`, `Mārtiņš Bariss` = `mārtiņš b`;
-  `Artūrs Masļenkovs` = `artūrs m`, `Artūrs Tamisārs` = `artūrs t`.
+- `John Smith` → `john s` / `John S`
+- Disambiguation matters: `John Smith` = `john s`, `John Potter` = `john p`;
+  `Artūrs Smith` = `artūrs s`, `Artūrs Kenedy` = `artūrs k`.
 
 `players.is_league` marks who counts for the leaderboard and ratings. Some regulars
 are intentionally non-league (e.g. `demirs s`, `jevgenijs k`). Fetch the real keys
