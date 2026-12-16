@@ -5,6 +5,7 @@ export const PRODUCTS = [
   { id: 'collector', label: 'Collector booster', cost: 5, icon: 'icons/boosters/collector.png' },
   { id: 'sealed', label: 'Sealed', cost: 6, icon: 'icons/boosters/sealed.png' },
   { id: 'bundle', label: 'Bundle', cost: 9, icon: 'icons/boosters/bundle.png' },
+  { id: 'boosterBox', label: 'Booster Box', cost: 30, icon: 'icons/boosters/booster-box.png' },
 ];
 
 export function balanceOf(transactions) {

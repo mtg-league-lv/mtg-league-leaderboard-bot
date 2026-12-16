@@ -8,8 +8,8 @@ test('balanceOf sums deltas', () => {
 });
 
 test('PRODUCTS are ordered with expected costs and icons', () => {
-  assert.deepEqual(PRODUCTS.map(p => p.id), ['booster', 'draft', 'collector', 'sealed', 'bundle']);
-  assert.deepEqual(PRODUCTS.map(p => p.cost), [1, 3, 5, 6, 9]);
+  assert.deepEqual(PRODUCTS.map(p => p.id), ['booster', 'draft', 'collector', 'sealed', 'bundle', 'boosterBox']);
+  assert.deepEqual(PRODUCTS.map(p => p.cost), [1, 3, 5, 6, 9, 30]);
   assert.equal(PRODUCTS[2].icon, 'icons/boosters/collector.png');
 });
 

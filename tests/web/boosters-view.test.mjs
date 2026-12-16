@@ -9,11 +9,11 @@ function tile(html, id) {
   return m[0];
 }
 
-test('empty: balance 0, five disabled tiles, add button', () => {
+test('empty: balance 0, all disabled tiles, add button', () => {
   const html = renderBoosters([]);
   assert.ok(html.includes('icons/boosters/booster.png'));
   assert.match(html, /booster-balance[^>]*>[\s\S]*?>0</);
-  assert.equal((html.match(/class="booster-buy/g) || []).length, 5);
+  assert.equal((html.match(/class="booster-buy/g) || []).length, PRODUCTS.length);
   for (const p of PRODUCTS) assert.ok(/class="booster-buy disabled"/.test(tile(html, p.id)));
   assert.ok(html.includes('id="booster-add"'));
   assert.ok(html.includes('Add League Booster'));
@@ -24,6 +24,7 @@ test('tiles show price tags and a proportional fill', () => {
   const html = renderBoosters([{ delta: 1, kind: 'topup', reason: 'x', created_at: '1' }]);
   assert.ok(tile(html, 'draft').includes('3 LB'));
   assert.ok(tile(html, 'sealed').includes('6 LB'));
+  assert.ok(tile(html, 'boosterBox').includes('30 LB'));
   assert.match(tile(html, 'draft'), /--fill:33%/); // 1 of 3 covered
   assert.match(tile(html, 'booster'), /--fill:100%/); // affordable → full colour
 });
