@@ -186,6 +186,26 @@ test('elo variant keeps one breakdown button per row, on the pts/event cell', ()
   assert.equal((html.match(/class="why"/g) || []).length, 2);
 });
 
+test('elo variant adds an eloScore history "?" after the rating, only with history', () => {
+  const rows = [
+    { name: 'Ann', points: 27, events: 3, elo: 650, breakdown: [], hasHistory: true },
+    { name: 'Bob', points: 9, events: 3, elo: 575, breakdown: [], hasHistory: false },
+  ];
+  const html = renderLeaderboard(rows, { col: 'elo', dir: 'desc' }, new Map(), null, { variant: 'elo' });
+  // Exactly one eloScore-history button — for Ann, who has history.
+  assert.equal((html.match(/class="why elo-why"/g) || []).length, 1);
+  assert.match(html, /class="why elo-why" data-index="0" aria-label="eloScore history for Ann"/);
+  // It rides in the eloScore cell, right after the rating value.
+  assert.match(html, /<div class="num strong">650<button class="why elo-why"/);
+});
+
+test('points variant never renders an eloScore history button', () => {
+  const html = renderLeaderboard([
+    { name: 'Ann', points: 9, events: 2, breakdown: [], hasHistory: true },
+  ]);
+  assert.ok(!html.includes('elo-why'));
+});
+
 test('points variant is unchanged when no options are passed', () => {
   const html = renderLeaderboard([{ name: 'Ann', points: 9, events: 2, breakdown: [] }]);
   assert.match(html, /data-sort="points"/);

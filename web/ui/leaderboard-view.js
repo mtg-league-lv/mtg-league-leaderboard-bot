@@ -114,8 +114,14 @@ export function renderLeaderboard(
       // The "?" opens the points breakdown. On the elo board there is no Points
       // column, so it rides on the Pts/Event cell instead.
       const why = `<button class="why" data-index="${index}" aria-label="Points breakdown for ${row.name}">?</button>`;
+      // On the elo board, a second "?" right after the eloScore opens that
+      // player's rating history — the same panel as the profile. Shown only
+      // when the player has any rating history to show.
+      const eloWhy = elo && row.hasHistory
+        ? `<button class="why elo-why" data-index="${index}" aria-label="eloScore history for ${row.name}">?</button>`
+        : '';
       const metricCell = elo
-        ? `<div class="num strong">${row.elo ?? '–'}</div>`
+        ? `<div class="num strong">${row.elo ?? '–'}${eloWhy}</div>`
         : `<div class="num strong">${row.points}${why}</div>`;
       const ppeCell = elo
         ? `<div class="num">${perEvent(row)}${why}</div>`
