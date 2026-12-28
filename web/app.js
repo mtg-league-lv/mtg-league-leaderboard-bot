@@ -4,7 +4,7 @@ import { renderLeaderboard, renderBreakdown, sortLeaderboard, computeMovements, 
 import { renderTournament } from './ui/tournament-view.js';
 import { renderRules } from './ui/rules.js';
 import { renderLeagueRules } from './ui/league-rules.js';
-import { renderDeckRenameForm, renderProfile } from './ui/profile-view.js';
+import { renderDeckRenameForm, renderProfile, renderRatingHistory } from './ui/profile-view.js';
 import { playerProfile, attendedDates } from './lib/player-stats.js';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
@@ -445,6 +445,8 @@ function setupLeaderboard() {
   function hidePopover() {
     pop.hidden = true;
     delete pop.dataset.index;
+    delete pop.dataset.kind;
+    pop.classList.remove('wide');
   }
 
   function render() {
@@ -459,7 +461,11 @@ function setupLeaderboard() {
     }
     const inSeason = state.tournaments.filter(t => seasonKey(t.date) === key);
     const latestDate = inSeason.reduce((m, t) => (t.date > m ? t.date : m), '');
-    const withElo = row => ({ ...row, elo: state.ratings.get(row.name) ?? null });
+    const withElo = row => ({
+      ...row,
+      elo: state.ratings.get(row.name) ?? null,
+      hasHistory: (state.ratingHistory.get(row.name)?.length ?? 0) > 0,
+    });
     const withEloBefore = row => ({
       ...row,
       elo: eloBefore(state.ratings.get(row.name) ?? null, state.ratingHistory.get(row.name), latestDate),
@@ -487,12 +493,21 @@ function setupLeaderboard() {
     const btn = event.target.closest('.why');
     if (!btn) return;
     event.stopPropagation();
-    if (!pop.hidden && pop.dataset.index === btn.dataset.index) {
+    // Two kinds of "?" can share a row on the elo board: the eloScore one opens
+    // the rating history (same panel as the profile), the other the points
+    // breakdown. Track the kind so clicking the other one re-opens, not closes.
+    const kind = btn.classList.contains('elo-why') ? 'elo' : 'points';
+    if (!pop.hidden && pop.dataset.index === btn.dataset.index && pop.dataset.kind === kind) {
       hidePopover();
       return;
     }
-    pop.innerHTML = renderBreakdown(currentRows[Number(btn.dataset.index)]);
+    const row = currentRows[Number(btn.dataset.index)];
+    pop.innerHTML = kind === 'elo'
+      ? renderRatingHistory(state.ratingHistory.get(row.name) ?? [])
+      : renderBreakdown(row);
     pop.dataset.index = btn.dataset.index;
+    pop.dataset.kind = kind;
+    pop.classList.toggle('wide', kind === 'elo');
     pop.hidden = false;
     const rect = btn.getBoundingClientRect();
     pop.style.top = `${window.scrollY + rect.bottom + 6}px`;

@@ -322,6 +322,8 @@ select {
   font-size: 13px;
   color: var(--text);
 }
+/* Wider when it holds the eloScore rating history (5-column rows). */
+.breakdown-popover.wide { max-width: 340px; }
 .bd-head { font-weight: 500; margin-bottom: 8px; }
 .bd-tournament { color: var(--muted); font-size: 12px; margin: 8px 0 4px; }
 .bd-item, .bd-subtotal, .bd-total { display: flex; justify-content: space-between; gap: 16px; }
